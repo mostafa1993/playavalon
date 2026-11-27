@@ -22,6 +22,7 @@ import {
   ConnectionState,
   type RemoteParticipant,
 } from 'livekit-client';
+import { watchVideoQuality } from '@/lib/video/videoQuality';
 
 export type ViewMode = 'video' | 'split' | 'game';
 
@@ -384,6 +385,9 @@ export function LiveKitProvider({ children }: { children: ReactNode }) {
       connectingRef.current = false;
     }
   }, [setControlsLocked, scheduleReactionClear]);
+
+  // Received video is capped at 360p while the call has more than 6 players.
+  useEffect(() => (room ? watchVideoQuality(room) : undefined), [room]);
 
   const disconnect = useCallback(() => {
     if (roomRef.current) {
