@@ -189,7 +189,7 @@ export default function StatsPage() {
               <BotsVsPeople people={view.sides.people} bots={view.sides.bots} />
             </div>
             <p className="text-center text-xs text-avalon-text-muted">
-              Finished games with at least one person at the table · updated {new Date(data.generatedAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+              Finished games with at least one person at the table, and no AI player but the smart ones · updated {new Date(data.generatedAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
             </p>
           </>
         )}

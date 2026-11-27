@@ -102,6 +102,36 @@ describe('buildStats', () => {
   });
 });
 
+describe('which games count', () => {
+  const late = '2026-11-20T21:00:00Z';
+  const base = raw();
+  const withGame = (id: string, ended: string, botUsername: string): RawStats => {
+    const r = raw();
+    r.games.push({ id, room_id: `room-${id}`, player_count: 2, winner: 'good', win_reason: '3_quest_successes', assassin_guess_id: null, lady_enabled: false, ended_at: ended, created_at: ended, quest_results: [] });
+    r.rooms.push({ id: `room-${id}`, role_config: { merlin: true } });
+    r.players.push({ id: `bot-${id}`, display_name: 'Bot', username: botUsername });
+    r.roles.push({ room_id: `room-${id}`, player_id: P.ali, role: 'good', special_role: 'merlin' }, { room_id: `room-${id}`, player_id: `bot-${id}`, role: 'evil', special_role: 'assassin' });
+    return r;
+  };
+  const ids = (r: RawStats) => buildStats(r).games.map((g) => g.id);
+
+  it('leaves out games with a rule bot', () => {
+    expect(ids(withGame('rule', late, 'bot_erin'))).toEqual(ids(base));
+  });
+
+  it('counts Alice to Diana only once they were smart', () => {
+    expect(ids(withGame('early', '2026-11-14T15:55:00Z', 'bot_alice'))).not.toContain('early');
+    expect(ids(withGame('smart', '2026-11-15T20:11:00Z', 'bot_alice'))).toContain('smart');
+    expect(ids(withGame('parisa', late, 'bot_parisa'))).toContain('parisa');
+  });
+
+  it('the chat sees the same games', () => {
+    const r = withGame('rule', late, 'bot_erin');
+    const games = buildChatTables(r).find((t) => t.name === 'games')!.rows.map((row) => row[0]);
+    expect(games).toEqual(ids(r));
+  });
+});
+
 describe('aggregates', () => {
   const { games, names } = buildStats(raw());
 

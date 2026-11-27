@@ -2,8 +2,9 @@
  * Finished games as the stats dashboard sees them, built from the database's
  * rows (load.ts reads them). Pure: the tests feed it rows directly.
  *
- * Counted: games over with a winner and at least one person at the table (a
- * game of bots only is a test). Each player's numbers in a game are what the
+ * Counted: games over with a winner, at least one person at the table, and no
+ * rule bot (`counted`: a game of bots only, or with a rule bot, was a test).
+ * Each player's numbers in a game are what the
  * dashboard's awards need; nothing secret of a game still running is in it.
  */
 
@@ -40,18 +41,38 @@ export interface RawStats {
   lady: Array<{ game_id: string; quest_number: number; investigator_id: string; target_id: string; result: string }>;
 }
 
-/** Whether a game counts: over, with a winner, and at least one person at the table. */
+const BOT_PREFIX = 'bot_';
+
+/**
+ * The smart bots (the LLM player with a voice), and since when: Alice, Bob,
+ * Charlie and Diana turned smart with the deploy of 24d55c4, then were renamed
+ * Parisa, Koorosh, Dariush and Mandana (new accounts). Every other bot is a
+ * rule bot, and so was every bot before that deploy.
+ */
+const SMART_BOTS = new Set(['bot_alice', 'bot_bob', 'bot_charlie', 'bot_diana', 'bot_parisa', 'bot_koorosh', 'bot_dariush', 'bot_mandana']);
+const SMART_SINCE = '2026-11-15T16:44:00Z';
+
+/**
+ * Whether a game counts: over, with a winner, at least one person at the
+ * table, and no bot in it but a smart one (a game with a rule bot was a test).
+ */
 export function counted(raw: RawStats): Set<string> {
-  const bots = new Set(raw.players.filter((p) => (p.username ?? '').startsWith(BOT_PREFIX)).map((p) => p.id));
+  const usernames = new Map(raw.players.map((p) => [p.id, p.username ?? '']));
   const seats = groupBy(raw.roles, (r) => r.room_id);
+  const smartSince = Date.parse(SMART_SINCE);
   return new Set(
     raw.games
-      .filter((g) => (g.winner === 'good' || g.winner === 'evil') && (seats.get(g.room_id) ?? []).some((s) => !bots.has(s.player_id)))
+      .filter((g) => {
+        if (g.winner !== 'good' && g.winner !== 'evil') return false;
+        const names = (seats.get(g.room_id) ?? []).map((s) => usernames.get(s.player_id) ?? '');
+        const bots = names.filter((n) => n.startsWith(BOT_PREFIX));
+        if (bots.length === names.length) return false;
+        const ended = Date.parse(g.ended_at ?? g.created_at);
+        return bots.every((b) => SMART_BOTS.has(b) && ended >= smartSince);
+      })
       .map((g) => g.id)
   );
 }
-
-const BOT_PREFIX = 'bot_';
 
 export function buildStats(raw: RawStats, now = new Date()): StatsPayload {
   const roomConfig = new Map(raw.rooms.map((r) => [r.id, r.role_config ?? {}]));

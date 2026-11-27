@@ -14,7 +14,7 @@ export interface ChatTable {
 }
 
 /** The tables, as the model is told about them. */
-export const CHAT_SCHEMA = `players(player_id, name, is_bot)  -- is_bot 1 for the AI players (Parisa, Koorosh, Dariush, Mandana and the rule bots)
+export const CHAT_SCHEMA = `players(player_id, name, is_bot)  -- is_bot 1 for the smart AI players (Parisa, Koorosh, Dariush, Mandana; Alice, Bob, Charlie, Diana before they were renamed)
 games(game_id, ended_at, player_count, setup, options, winner, outcome, assassination, assassin_target_id)
   -- ended_at: ISO time, UTC. setup: the roles in play, e.g. 'Merlin & Assassin + Mordred'. options: comma-separated, e.g. 'Lady of the Lake, Merlin decoy'.
   -- winner: 'good' | 'evil'. outcome: 'good' (three quests won and the assassin missed), 'evil_quests' (three quests failed), 'evil_merlin' (the assassin found Merlin), 'evil_rejections' (five teams rejected in a row).
