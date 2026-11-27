@@ -12,6 +12,7 @@ const PUBLIC_ROUTES = [
   // The stats dashboard and its data; its chat (/api/stats/chat) needs a sign-in.
   '/stats',
   '/api/stats',
+  '/releases',
 ];
 
 const PUBLIC_API_PREFIXES = [
