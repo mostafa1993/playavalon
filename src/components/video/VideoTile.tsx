@@ -41,8 +41,11 @@ export function VideoTile({ participant, seatNumber, timerColor, timerProgress, 
 
   useEffect(() => {
     const onTrackChange = () => setTrackUpdate((n) => n + 1);
+    // Remote players emit TrackPublished/TrackUnpublished; you emit the Local* variants.
     participant.on(ParticipantEvent.TrackPublished, onTrackChange);
     participant.on(ParticipantEvent.TrackUnpublished, onTrackChange);
+    participant.on(ParticipantEvent.LocalTrackPublished, onTrackChange);
+    participant.on(ParticipantEvent.LocalTrackUnpublished, onTrackChange);
     participant.on(ParticipantEvent.TrackMuted, onTrackChange);
     participant.on(ParticipantEvent.TrackUnmuted, onTrackChange);
     participant.on(ParticipantEvent.TrackSubscribed, onTrackChange);
@@ -50,6 +53,8 @@ export function VideoTile({ participant, seatNumber, timerColor, timerProgress, 
     return () => {
       participant.off(ParticipantEvent.TrackPublished, onTrackChange);
       participant.off(ParticipantEvent.TrackUnpublished, onTrackChange);
+      participant.off(ParticipantEvent.LocalTrackPublished, onTrackChange);
+      participant.off(ParticipantEvent.LocalTrackUnpublished, onTrackChange);
       participant.off(ParticipantEvent.TrackMuted, onTrackChange);
       participant.off(ParticipantEvent.TrackUnmuted, onTrackChange);
       participant.off(ParticipantEvent.TrackSubscribed, onTrackChange);

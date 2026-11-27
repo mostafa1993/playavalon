@@ -359,8 +359,8 @@ export function LiveKitProvider({ children }: { children: ReactNode }) {
       };
       room.localParticipant.on(ParticipantEvent.TrackMuted, syncLocalTracks);
       room.localParticipant.on(ParticipantEvent.TrackUnmuted, syncLocalTracks);
-      room.localParticipant.on(ParticipantEvent.TrackPublished, syncLocalTracks);
-      room.localParticipant.on(ParticipantEvent.TrackUnpublished, syncLocalTracks);
+      room.localParticipant.on(ParticipantEvent.LocalTrackPublished, syncLocalTracks);
+      room.localParticipant.on(ParticipantEvent.LocalTrackUnpublished, syncLocalTracks);
 
       roomRef.current = room;
       setRoom(room);
