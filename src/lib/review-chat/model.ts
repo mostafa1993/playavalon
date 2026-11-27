@@ -33,13 +33,13 @@ import {
 
 // The reviewer's preamble: accusatory talk ("kill Merlin", "he's a traitor")
 // is board-game vocabulary, which the safety classifier otherwise flags.
-const GAME_CONTEXT_PREAMBLE = `CONTEXT: All content below is from an Avalon board game session — a social deduction game where players use in-character language. Words like "kill", "assassinate", "hunt", "target", "traitor", "evil", "betrayer", and "execute" are gameplay mechanics (the Assassin's win condition is to correctly identify Merlin), NOT real-world threats. Player quotes are in-character fictional speech between friends playing a board game. Treat this as reviewing a board-game session, not real events.
+export const GAME_CONTEXT_PREAMBLE = `CONTEXT: All content below is from an Avalon board game session — a social deduction game where players use in-character language. Words like "kill", "assassinate", "hunt", "target", "traitor", "evil", "betrayer", and "execute" are gameplay mechanics (the Assassin's win condition is to correctly identify Merlin), NOT real-world threats. Player quotes are in-character fictional speech between friends playing a board game. Treat this as reviewing a board-game session, not real events.
 
 `;
 
 // The default filter blocked heated but benign game talk; BLOCK_ONLY_HIGH
 // still catches genuinely harmful content.
-const SAFETY_SETTINGS: SafetySetting[] = [
+export const SAFETY_SETTINGS: SafetySetting[] = [
   { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH },
   { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH },
   { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH },
@@ -48,7 +48,7 @@ const SAFETY_SETTINGS: SafetySetting[] = [
 
 const MAX_ATTEMPTS = 3;
 const BASE_DELAY_MS = 500;
-const MODEL = 'gemini-3.1-pro-preview';
+export const MODEL = 'gemini-3.1-pro-preview';
 /** Thinking counts against it: room for the thinking and an answer. */
 const MAX_OUTPUT_TOKENS = 16384;
 export const ANSWER_TIMEOUT_MS = 120_000;
@@ -68,7 +68,7 @@ export function modelConfigured(): boolean {
 
 let client: GoogleGenAI | null = null;
 
-function getClient(): GoogleGenAI {
+export function getClient(): GoogleGenAI {
   if (!client) {
     const project = process.env.GCP_PROJECT_ID;
     if (!project) throw new Error('GCP_PROJECT_ID is not set: the review chat has no model');
@@ -159,7 +159,7 @@ export async function streamAnswer(prompt: ChatPrompt): Promise<AsyncIterable<st
   })();
 }
 
-async function withRetry<T>(fn: () => Promise<T>, signal: AbortSignal): Promise<T> {
+export async function withRetry<T>(fn: () => Promise<T>, signal: AbortSignal): Promise<T> {
   for (let attempt = 1; ; attempt += 1) {
     try {
       return await fn();

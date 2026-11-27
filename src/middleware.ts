@@ -9,6 +9,9 @@ const PUBLIC_ROUTES = [
   '/forgot-password',
   '/reset-password',
   '/rules',
+  // The stats dashboard and its data; its chat (/api/stats/chat) needs a sign-in.
+  '/stats',
+  '/api/stats',
 ];
 
 const PUBLIC_API_PREFIXES = [

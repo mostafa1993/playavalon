@@ -9,7 +9,7 @@ import { CreateRoomModal } from '@/components/CreateRoomModal';
 import { useAuth } from '@/hooks/useAuth';
 import { validateRoomCode } from '@/lib/domain/validation';
 import type { RoleConfig } from '@/types/role-config';
-import { BookOpen, LogOut, Swords } from 'lucide-react';
+import { BarChart3, BookOpen, LogOut, Swords } from 'lucide-react';
 
 export default function Home() {
   const router = useRouter();
@@ -118,12 +118,14 @@ export default function Home() {
         </div>
 
         <div className="mt-8 text-center space-y-2">
-          <Link
-            href="/rules"
-            className="text-avalon-text-muted text-sm hover:text-avalon-gold inline-flex items-center justify-center gap-1.5"
-          >
-            <BookOpen size={14} /> View Rulebook
-          </Link>
+          <div className="flex items-center justify-center gap-5">
+            <Link href="/stats" className="text-avalon-text-muted text-sm hover:text-avalon-gold inline-flex items-center justify-center gap-1.5">
+              <BarChart3 size={14} /> Game Stats
+            </Link>
+            <Link href="/rules" className="text-avalon-text-muted text-sm hover:text-avalon-gold inline-flex items-center justify-center gap-1.5">
+              <BookOpen size={14} /> View Rulebook
+            </Link>
+          </div>
           <p className="text-avalon-text-muted text-xs">
             For 5-10 players • Real-time multiplayer
           </p>
@@ -212,12 +214,14 @@ export default function Home() {
       </div>
 
       <div className="mt-8 text-center space-y-2">
-        <Link
-          href="/rules"
-          className="text-avalon-text-muted text-sm hover:text-avalon-gold inline-flex items-center justify-center gap-1.5"
-        >
-          <BookOpen size={14} /> View Rulebook
-        </Link>
+        <div className="flex items-center justify-center gap-5">
+          <Link href="/stats" className="text-avalon-text-muted text-sm hover:text-avalon-gold inline-flex items-center justify-center gap-1.5">
+            <BarChart3 size={14} /> Game Stats
+          </Link>
+          <Link href="/rules" className="text-avalon-text-muted text-sm hover:text-avalon-gold inline-flex items-center justify-center gap-1.5">
+            <BookOpen size={14} /> View Rulebook
+          </Link>
+        </div>
         <p className="text-avalon-text-muted text-xs">
           For 5-10 players • Real-time multiplayer
         </p>
