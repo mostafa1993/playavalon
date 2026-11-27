@@ -16,6 +16,12 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.0.2',
+    date: '2026-11-27',
+    title: 'Support the game',
+    highlights: ['A Support page, linked from the home page: donate with PayPal, or scan the QR code on your phone.'],
+  },
+  {
     version: '1.0.1',
     date: '2026-11-27',
     title: 'Stats, and versions',

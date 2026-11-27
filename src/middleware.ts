@@ -13,6 +13,7 @@ const PUBLIC_ROUTES = [
   '/stats',
   '/api/stats',
   '/releases',
+  '/support',
 ];
 
 const PUBLIC_API_PREFIXES = [
