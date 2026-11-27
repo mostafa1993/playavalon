@@ -159,7 +159,8 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
 }
 
 export function Initials({ name, isBot }: { name: string; isBot: boolean }) {
-  const letters = name.trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?';
+  // The first letter of each word: a name may start with a mark or an invisible joiner.
+  const letters = name.split(/\s+/).map((w) => w.match(/\p{L}/u)?.[0] ?? '').join('').slice(0, 2).toUpperCase() || '?';
   return (
     <span
       className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${isBot ? 'bg-violet-500/20 text-violet-200' : 'bg-avalon-gold/15 text-avalon-gold-light'}`}
