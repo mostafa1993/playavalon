@@ -17,6 +17,7 @@ import {
   headline,
   outcomesBy,
   playerRows,
+  regulars,
   roleWinRates,
   setups,
   type Period,
@@ -71,7 +72,7 @@ export default function StatsPage() {
       bySize: outcomesBy(games, (g) => [String(g.playerCount)], 'key'),
       byOption: outcomesBy(games, (g) => (g.options.length ? g.options : ['No extra options'])),
       players: playerRows(games, names),
-      awards: awards(games, names),
+      awards: awards(games, names, regulars(all)),
       roles: roleWinRates(games),
       sides: botsVsPeople(games),
     };

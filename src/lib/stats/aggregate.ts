@@ -300,7 +300,18 @@ const AWARDS: AwardSpec[] = [
 /** The minimum counts games for the game-based awards and the tally's size for the rest. */
 const COUNTS_GAMES = new Set(['trusted', 'disguise']);
 
-export function awards(games: readonly StatsGame[], names: Record<string, string>, top = 3): Award[] {
+/** The Hall of fame is for regulars: at least this many counted games, all time. */
+export const HALL_MIN_GAMES = 10;
+
+/** The players with at least `min` of these games. */
+export function regulars(games: readonly StatsGame[], min = HALL_MIN_GAMES): Set<string> {
+  const played = new Map<string, number>();
+  for (const g of games) for (const p of g.players) played.set(p.id, (played.get(p.id) ?? 0) + 1);
+  return new Set([...played].filter(([, n]) => n >= min).map(([id]) => id));
+}
+
+/** `eligible`: who may lead (the regulars of all games, whatever the view); null for everyone. */
+export function awards(games: readonly StatsGame[], names: Record<string, string>, eligible: ReadonlySet<string> | null = null, top = 3): Award[] {
   return AWARDS.map((spec) => {
     const tallies = new Map<string, Tally & { games: number; isBot: boolean }>();
     for (const g of games) {
@@ -315,7 +326,7 @@ export function awards(games: readonly StatsGame[], names: Record<string, string
       }
     }
     const leaders = [...tallies]
-      .filter(([, t]) => t.of > 0 && (COUNTS_GAMES.has(spec.id) ? t.games : t.of) >= spec.min)
+      .filter(([id, t]) => (!eligible || eligible.has(id)) && t.of > 0 && (COUNTS_GAMES.has(spec.id) ? t.games : t.of) >= spec.min)
       .map(([id, t]) => ({ id, name: names[id] ?? 'Player', isBot: t.isBot, value: t.hit / t.of, detail: spec.detail(t), of: t.of }))
       .sort((a, b) => b.value - a.value || b.of - a.of || a.name.localeCompare(b.name))
       .slice(0, top)

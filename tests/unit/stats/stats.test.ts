@@ -5,7 +5,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { buildStats, setupLabel, type RawStats } from '@/lib/stats/build';
-import { awards, botsVsPeople, countOutcomes, filterGames, gameNights, headline, nightOf, outcomesBy, playerRows, roleWinRates } from '@/lib/stats/aggregate';
+import { awards, botsVsPeople, countOutcomes, filterGames, gameNights, headline, nightOf, outcomesBy, playerRows, regulars, roleWinRates } from '@/lib/stats/aggregate';
 import { buildChatTables } from '@/lib/stats/chat-tables';
 import { refusal, runQuery } from '@/lib/stats/sql-runner';
 import { trimHistory, HISTORY_TURNS } from '@/lib/stats/chat';
@@ -185,6 +185,14 @@ describe('aggregates', () => {
     const assassin = list.find((a) => a.id === 'assassin')!;
     expect(assassin.leaders[0]).toMatchObject({ name: 'Sara', value: 0.5 });
     expect(list.find((a) => a.id === 'reader')!.leaders).toEqual([]); // 3 votes < 15
+  });
+
+  it('the Hall of fame is for regulars only', () => {
+    expect(regulars(games, 2)).toEqual(new Set([P.ali, P.sara, P.reza, P.mina, P.bot]));
+    const onlySara = awards(games, names, new Set([P.sara]));
+    expect(onlySara.find((a) => a.id === 'merlin')!.leaders).toEqual([]);
+    expect(onlySara.find((a) => a.id === 'assassin')!.leaders[0]).toMatchObject({ name: 'Sara' });
+    expect(regulars(games).size).toBe(0); // nobody has 10 games here
   });
 
   it('splits AI players from people', () => {

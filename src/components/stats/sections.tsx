@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Bot, Crown, Medal, Swords, Trophy, Users } from 'lucide-react';
 import {
+  HALL_MIN_GAMES,
   ROLE_NAMES,
   ROLE_ORDER,
   type Award,
@@ -75,7 +76,7 @@ const MEDALS = ['🥇', '🥈', '🥉'];
 
 export function Awards({ awards }: { awards: Award[] }) {
   return (
-    <Card title="Hall of fame" subtitle="Rates, with a minimum so one lucky game doesn't count" icon={<Trophy size={18} />}>
+    <Card title="Hall of fame" subtitle={`Players with ${HALL_MIN_GAMES}+ games, and a minimum for each award so one lucky game doesn't count`} icon={<Trophy size={18} />}>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {awards.map((a) => (
           <article key={a.id} className="flex flex-col rounded-xl border border-avalon-dark-border/40 bg-avalon-midnight/50 p-4">
