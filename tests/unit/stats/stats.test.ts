@@ -5,13 +5,14 @@
 
 import { describe, it, expect } from 'vitest';
 import { buildStats, setupLabel, type RawStats } from '@/lib/stats/build';
-import { awards, botsVsPeople, countOutcomes, filterGames, gameNights, headline, nightOf, outcomesBy, playerRows, regulars, roleWinRates } from '@/lib/stats/aggregate';
+import { awards, botsVsPeople, countOutcomes, filterGames, gameNights, headline, nightOf, outcomesBy, playerRows, gamesPlayed, roleWinRates } from '@/lib/stats/aggregate';
 import { buildChatTables } from '@/lib/stats/chat-tables';
 import { refusal, runQuery } from '@/lib/stats/sql-runner';
 import { trimHistory, HISTORY_TURNS } from '@/lib/stats/chat';
 import { takeQuestion } from '@/lib/stats/chat-quota';
 import { summaryText } from '@/lib/stats/chat-summary';
 import { mergeSamePlayers } from '@/lib/stats/same-player';
+import type { StatsGame } from '@/lib/stats/types';
 
 const P = { ali: 'p-ali', sara: 'p-sara', reza: 'p-reza', mina: 'p-mina', bot: 'p-bot', bot2: 'p-bot2' };
 
@@ -181,18 +182,28 @@ describe('aggregates', () => {
   it('awards need their minimum, and rank by rate', () => {
     const list = awards(games, names);
     const merlin = list.find((a) => a.id === 'merlin')!;
-    expect(merlin.leaders).toEqual([{ id: P.ali, name: 'Ali', isBot: false, value: 0.5, detail: '1 of 2 games as Merlin' }]);
+    expect(merlin.leaders).toEqual([{ id: P.ali, name: 'Ali', isBot: false, value: 0.5, detail: '1 of 2 games as Merlin', rank: 1 }]);
     const assassin = list.find((a) => a.id === 'assassin')!;
     expect(assassin.leaders[0]).toMatchObject({ name: 'Sara', value: 0.5 });
     expect(list.find((a) => a.id === 'reader')!.leaders).toEqual([]); // 3 votes < 15
   });
 
-  it('the Hall of fame is for regulars only', () => {
-    expect(regulars(games, 2)).toEqual(new Set([P.ali, P.sara, P.reza, P.mina, P.bot]));
-    const onlySara = awards(games, names, new Set([P.sara]));
+  it('the Hall of fame is for players with 10 games', () => {
+    expect(gamesPlayed(games).get(P.ali)).toBe(2);
+    const onlySara = awards(games, names, new Map([[P.sara, 10], [P.ali, 9]]));
     expect(onlySara.find((a) => a.id === 'merlin')!.leaders).toEqual([]);
     expect(onlySara.find((a) => a.id === 'assassin')!.leaders[0]).toMatchObject({ name: 'Sara' });
-    expect(regulars(games).size).toBe(0); // nobody has 10 games here
+  });
+
+  it('ranks by rate, then count, then games played; a full tie shares a place', () => {
+    // Five games; wins: a 5, b 4, c 4, d 4, e 3, f 2. b has more games of all time than c and d.
+    const wins: Record<string, number> = { a: 5, b: 4, c: 4, d: 4, e: 3, f: 2 };
+    const five = [0, 1, 2, 3, 4].map(
+      (i) => ({ id: `w${i}`, quests: 0, players: Object.keys(wins).map((id) => ({ id, isBot: false, won: i < wins[id]! })) }) as unknown as StatsGame
+    );
+    const played = new Map(Object.keys(wins).map((id) => [id, id === 'b' ? 30 : 20]));
+    const winner = awards(five, { a: 'A', b: 'B', c: 'C', d: 'D', e: 'E', f: 'F' }, played).find((a) => a.id === 'winner')!;
+    expect(winner.leaders.map((l) => [l.name, l.rank])).toEqual([['A', 1], ['B', 2], ['C', 3], ['D', 3]]);
   });
 
   it('splits AI players from people', () => {

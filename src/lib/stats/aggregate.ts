@@ -195,6 +195,8 @@ export interface AwardLeader {
   value: number;
   /** What the value is out of, e.g. "4 of 5 games as Merlin". */
   detail: string;
+  /** 1, 2, 3: players with the same rate out of the same count share a place, and the next one takes the next place. */
+  rank: number;
 }
 
 export interface Award {
@@ -303,15 +305,19 @@ const COUNTS_GAMES = new Set(['trusted', 'disguise']);
 /** The Hall of fame is for regulars: at least this many counted games, all time. */
 export const HALL_MIN_GAMES = 10;
 
-/** The players with at least `min` of these games. */
-export function regulars(games: readonly StatsGame[], min = HALL_MIN_GAMES): Set<string> {
+/** How many of these games each player played. */
+export function gamesPlayed(games: readonly StatsGame[]): Map<string, number> {
   const played = new Map<string, number>();
   for (const g of games) for (const p of g.players) played.set(p.id, (played.get(p.id) ?? 0) + 1);
-  return new Set([...played].filter(([, n]) => n >= min).map(([id]) => id));
+  return played;
 }
 
-/** `eligible`: who may lead (the regulars of all games, whatever the view); null for everyone. */
-export function awards(games: readonly StatsGame[], names: Record<string, string>, eligible: ReadonlySet<string> | null = null, top = 3): Award[] {
+/**
+ * `played`: each player's games of all time, whatever the view (gamesPlayed); only
+ * players with HALL_MIN_GAMES of them may lead, and at the same rate out of the
+ * same count, more games ranks higher. null: everyone, and no such tiebreak.
+ */
+export function awards(games: readonly StatsGame[], names: Record<string, string>, played: ReadonlyMap<string, number> | null = null, top = 3): Award[] {
   return AWARDS.map((spec) => {
     const tallies = new Map<string, Tally & { games: number; isBot: boolean }>();
     for (const g of games) {
@@ -326,12 +332,17 @@ export function awards(games: readonly StatsGame[], names: Record<string, string
       }
     }
     const leaders = [...tallies]
-      .filter(([id, t]) => (!eligible || eligible.has(id)) && t.of > 0 && (COUNTS_GAMES.has(spec.id) ? t.games : t.of) >= spec.min)
-      .map(([id, t]) => ({ id, name: names[id] ?? 'Player', isBot: t.isBot, value: t.hit / t.of, detail: spec.detail(t), of: t.of }))
-      .sort((a, b) => b.value - a.value || b.of - a.of || a.name.localeCompare(b.name))
-      .slice(0, top)
-      .map(({ of: _of, ...l }) => l);
-    return { id: spec.id, title: spec.title, blurb: spec.blurb, rule: spec.rule, leaders };
+      .filter(([id, t]) => (!played || (played.get(id) ?? 0) >= HALL_MIN_GAMES) && t.of > 0 && (COUNTS_GAMES.has(spec.id) ? t.games : t.of) >= spec.min)
+      .map(([id, t]) => ({ id, name: names[id] ?? 'Player', isBot: t.isBot, value: t.hit / t.of, detail: spec.detail(t), of: t.of, all: played?.get(id) ?? 0 }))
+      .sort((a, b) => b.value - a.value || b.of - a.of || b.all - a.all || a.name.localeCompare(b.name));
+    let rank = 0;
+    const ranked = leaders.map((l, i) => {
+      const prev = leaders[i - 1];
+      if (!prev || prev.value !== l.value || prev.of !== l.of || prev.all !== l.all) rank += 1;
+      const { of: _of, all: _all, ...rest } = l;
+      return { ...rest, rank };
+    });
+    return { id: spec.id, title: spec.title, blurb: spec.blurb, rule: spec.rule, leaders: ranked.filter((l) => l.rank <= top) };
   });
 }
 

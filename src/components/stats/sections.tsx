@@ -88,13 +88,13 @@ export function Awards({ awards }: { awards: Award[] }) {
               <p className="mt-auto pt-4 text-xs italic text-avalon-text-muted">Nobody yet: {a.rule}.</p>
             ) : (
               <ol className="mt-3 space-y-2">
-                {a.leaders.map((l, i) => (
+                {a.leaders.map((l) => (
                   <li key={l.id} className="flex items-center gap-2">
-                    <span className="w-5 text-center" aria-label={`place ${i + 1}`}>
-                      {MEDALS[i]}
+                    <span className="w-5 text-center" aria-label={`place ${l.rank}`}>
+                      {MEDALS[l.rank - 1]}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className={`block truncate text-sm ${i === 0 ? 'font-semibold text-avalon-text' : 'text-avalon-text-secondary'}`}>
+                      <span className={`block truncate text-sm ${l.rank === 1 ? 'font-semibold text-avalon-text' : 'text-avalon-text-secondary'}`}>
                         {l.name}
                         {l.isBot && <Bot size={12} className="ml-1 inline text-violet-300" aria-label="AI player" />}
                       </span>
