@@ -6,6 +6,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { buildStats, type RawStats } from './build';
+import { mergeSamePlayers } from './same-player';
 import type { StatsPayload } from './types';
 
 /** PostgREST returns at most this many rows a request. */
@@ -22,7 +23,7 @@ export async function loadStats(client: SupabaseClient): Promise<{ raw: RawStats
   if (cached && Date.now() - cached.at < CACHE_MS) return cached;
   inFlight ??= (async () => {
     try {
-      const raw = await readRaw(client);
+      const raw = mergeSamePlayers(await readRaw(client));
       const stats = buildStats(raw);
       cached = { at: Date.now(), raw, stats };
       return cached;

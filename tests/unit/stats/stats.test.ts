@@ -11,6 +11,7 @@ import { refusal, runQuery } from '@/lib/stats/sql-runner';
 import { trimHistory, HISTORY_TURNS } from '@/lib/stats/chat';
 import { takeQuestion } from '@/lib/stats/chat-quota';
 import { summaryText } from '@/lib/stats/chat-summary';
+import { mergeSamePlayers } from '@/lib/stats/same-player';
 
 const P = { ali: 'p-ali', sara: 'p-sara', reza: 'p-reza', mina: 'p-mina', bot: 'p-bot', bot2: 'p-bot2' };
 
@@ -99,6 +100,27 @@ describe('buildStats', () => {
     expect(reza2).toMatchObject({ team: 'evil', role: 'mordred', won: true, questCards: 1, fails: 1 });
     expect(games[1]!.players.find((p) => p.id === P.mina)!).toMatchObject({ readVotes: 1, readRight: 0 });
     expect(games[0]!.players.find((p) => p.id === P.bot)!.isBot).toBe(true);
+  });
+});
+
+describe('two accounts of one person', () => {
+  // Reza's second account played g2; read as Reza, he has both games.
+  const second = 'p-reza-2';
+  const r = raw();
+  r.roles = r.roles.map((s) => (s.room_id === 'r2' && s.player_id === P.reza ? { ...s, player_id: second } : s));
+  r.players.push({ id: second, display_name: 'Reza', username: 'reza2' });
+  r.proposals = r.proposals.map((p) => (p.id === 'q3' ? { ...p, leader_id: second, team_member_ids: [P.ali, second] } : p));
+  r.games = r.games.map((g) => (g.id === 'g2' ? { ...g, quest_results: [{ quest: 1, result: 'fail', fail_count: 1, team_member_ids: [P.ali, second] }] } : g));
+  r.questActions = r.questActions.map((a) => (a.player_id === P.reza ? { ...a, player_id: second } : a));
+  const merged = mergeSamePlayers(r, { [second]: P.reza });
+
+  it('count as one player, with every game of both', () => {
+    expect(merged.players.map((p) => p.id)).not.toContain(second);
+    const { games, names } = buildStats(merged, new Date('2026-11-27T00:00:00Z'));
+    expect(names[second]).toBeUndefined();
+    expect(games.map((g) => g.players.some((p) => p.id === P.reza))).toEqual([true, true]);
+    expect(games[1]!.players.find((p) => p.id === P.reza)!).toMatchObject({ role: 'mordred', questTeams: 1, questCards: 1, fails: 1 });
+    expect(JSON.stringify(merged)).not.toContain(second);
   });
 });
 
