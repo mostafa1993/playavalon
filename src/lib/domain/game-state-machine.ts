@@ -12,7 +12,7 @@ import type { GamePhase } from '@/types/game';
 export const VALID_TRANSITIONS: Record<GamePhase, GamePhase[]> = {
   team_building: ['voting'],
   voting: ['team_building', 'quest', 'game_over'], // rejected -> team_building, approved -> quest, 5 rejections -> game_over
-  quest: ['quest_result', 'assassin'], // quest -> result OR assassin (if Good wins 3)
+  quest: ['quest_result'], // every quest shows its result, the deciding one too
   quest_result: ['team_building', 'lady_of_lake', 'assassin', 'game_over'], // next quest, lady phase, assassin phase, or game ends
   lady_of_lake: ['team_building'], // Lady phase leads to next team building
   assassin: ['game_over'], // Assassin phase always leads to game_over
@@ -95,11 +95,11 @@ export function getPhaseAfterVote(
 }
 
 /**
- * Get next phase after quest completion
- * @param gameOver Whether the game has ended (3 wins for either team)
+ * Get next phase after quest completion: always the result, even when the
+ * quest decides the game. The game ends from quest_result.
  */
-export function getPhaseAfterQuest(gameOver: boolean): GamePhase {
-  return gameOver ? 'game_over' : 'quest_result';
+export function getPhaseAfterQuest(): GamePhase {
+  return 'quest_result';
 }
 
 /**

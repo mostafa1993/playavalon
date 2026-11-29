@@ -10,18 +10,15 @@ import { getActiveProposalForQuest } from '@/lib/supabase/proposals';
 import { getPlayerRole } from '@/lib/supabase/roles';
 import { submitQuestAction, getActionCount, calculateQuestResult } from '@/lib/supabase/quest-actions';
 import { logQuestCompleted } from '@/lib/supabase/game-events';
-import { updateRoomStatus } from '@/lib/supabase/rooms';
 import { canSubmitQuestAction } from '@/lib/domain/game-state-machine';
 import { getQuestRequirement } from '@/lib/domain/quest-config';
 import { calculateQuestOutcome, validateQuestAction, isOnQuestTeam } from '@/lib/domain/quest-resolver';
-import { checkWinConditions } from '@/lib/domain/win-conditions';
 import { errors, handleError } from '@/lib/utils/errors';
 import {
   broadcastActionSubmitted,
   broadcastPhaseTransition,
-  broadcastGameOver,
 } from '@/lib/broadcast';
-import type { QuestActionRequest, QuestActionResponse, QuestResult, WinReason } from '@/types/game';
+import type { QuestActionRequest, QuestActionResponse, QuestResult } from '@/types/game';
 import { playedInGame } from '@/lib/domain/game-membership';
 
 interface RouteParams {
@@ -168,84 +165,27 @@ export async function POST(request: Request, { params }: RouteParams) {
         team_size: totalTeamMembers,
       });
 
-      const updatedResults = [...game.quest_results, questResult];
+      // Every quest, the deciding one too, shows its cards first. The
+      // continue route then ends the game or opens the assassin phase.
+      const { error: updateError } = await supabase
+        .from('games')
+        .update({
+          quest_results: [...game.quest_results, questResult],
+          phase: 'quest_result',
+        })
+        .eq('id', gameId)
+        .eq('phase', 'quest');
 
-      const { data: merlinCheck } = await supabase
-        .from('player_roles')
-        .select('id')
-        .eq('room_id', game.room_id)
-        .eq('special_role', 'merlin')
-        .single();
-
-      const hasMerlin = !!merlinCheck;
-      const winCheck = checkWinConditions(updatedResults, 0, hasMerlin);
-
-      if (winCheck.assassinPhase) {
-        const { error: updateError } = await supabase
-          .from('games')
-          .update({
-            quest_results: updatedResults,
-            phase: 'assassin',
-          })
-          .eq('id', gameId)
-          .eq('phase', 'quest');
-
-        if (updateError) {
-          console.log('Quest result already processed by another request');
-        } else {
-          await broadcastPhaseTransition(
-            gameId,
-            'assassin',
-            'quest',
-            'assassin_phase',
-            game.current_quest
-          );
-        }
-      } else if (winCheck.gameOver) {
-        const { error: updateError } = await supabase
-          .from('games')
-          .update({
-            quest_results: updatedResults,
-            phase: 'game_over',
-            winner: winCheck.winner,
-            win_reason: winCheck.reason,
-            ended_at: new Date().toISOString(),
-          })
-          .eq('id', gameId)
-          .eq('phase', 'quest');
-
-        if (updateError) {
-          console.log('Quest result already processed by another request');
-        } else {
-          await updateRoomStatus(supabase, game.room_id, 'closed');
-
-          await broadcastGameOver(
-            gameId,
-            winCheck.winner!,
-            winCheck.reason as WinReason
-          );
-        }
+      if (updateError) {
+        console.log('Quest result already processed by another request');
       } else {
-        const { error: updateError } = await supabase
-          .from('games')
-          .update({
-            quest_results: updatedResults,
-            phase: 'quest_result',
-          })
-          .eq('id', gameId)
-          .eq('phase', 'quest');
-
-        if (updateError) {
-          console.log('Quest result already processed by another request');
-        } else {
-          await broadcastPhaseTransition(
-            gameId,
-            'quest_result',
-            'quest',
-            'quest_complete',
-            game.current_quest
-          );
-        }
+        await broadcastPhaseTransition(
+          gameId,
+          'quest_result',
+          'quest',
+          'quest_complete',
+          game.current_quest
+        );
       }
     }
 

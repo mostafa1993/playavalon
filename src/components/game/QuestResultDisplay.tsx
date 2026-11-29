@@ -14,6 +14,8 @@ interface QuestResultDisplayProps {
   gameId: string;
   questResult: QuestResult;
   failsRequired: number;
+  /** This quest decided the game: continue leads to the assassin or game over */
+  decidesGame: boolean;
   onContinue: () => void;
 }
 
@@ -21,6 +23,7 @@ export function QuestResultDisplay({
   gameId,
   questResult,
   failsRequired,
+  decidesGame,
   onContinue,
 }: QuestResultDisplayProps) {
   const [continuing, setContinuing] = useState(false);
@@ -128,7 +131,7 @@ export function QuestResultDisplay({
           disabled={continuing}
           isLoading={continuing}
         >
-          Continue to Next Quest
+          {decidesGame ? 'Continue' : 'Continue to Next Quest'}
         </Button>
       </div>
 

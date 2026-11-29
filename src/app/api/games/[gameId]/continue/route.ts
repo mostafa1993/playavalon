@@ -9,13 +9,32 @@ import { getGameById } from '@/lib/supabase/games';
 import { getInvestigatedPlayerIds, getPreviousLadyHolderIds } from '@/lib/supabase/lady-investigations';
 import { isShowingResults, isTerminalPhase } from '@/lib/domain/game-state-machine';
 import { shouldTriggerLadyPhase } from '@/lib/domain/lady-of-lake';
+import { checkWinConditions } from '@/lib/domain/win-conditions';
+import { updateRoomStatus } from '@/lib/supabase/rooms';
 import { errors, handleError } from '@/lib/utils/errors';
-import { broadcastPhaseTransition } from '@/lib/broadcast';
-import type { ContinueGameResponse } from '@/types/game';
+import { broadcastPhaseTransition, broadcastGameOver } from '@/lib/broadcast';
+import type { ContinueGameResponse, Game, WinReason } from '@/types/game';
 import { playedInGame } from '@/lib/domain/game-membership';
 
 interface RouteParams {
   params: Promise<{ gameId: string }>;
+}
+
+/** Another request already advanced the game: answer with where it is now. */
+async function currentStateResponse(
+  supabase: ReturnType<typeof createServiceClient>,
+  gameId: string,
+  game: Game
+) {
+  const currentGame = await getGameById(supabase, gameId);
+  const response: ContinueGameResponse = {
+    phase: currentGame?.phase || game.phase,
+    current_quest: currentGame?.current_quest || game.current_quest,
+    current_leader_id: currentGame?.current_leader_id || game.current_leader_id,
+    winner: currentGame?.winner || undefined,
+    win_reason: currentGame?.win_reason || undefined,
+  };
+  return NextResponse.json({ data: response });
 }
 
 /**
@@ -65,6 +84,77 @@ export async function POST(request: Request, { params }: RouteParams) {
         { error: { code: 'INVALID_PHASE', message: 'Can only continue from quest_result phase' } },
         { status: 400 }
       );
+    }
+
+    // The deciding quest's result has been shown: end the game, or give the
+    // assassin the chance to find Merlin.
+    const { data: merlinCheck } = await supabase
+      .from('player_roles')
+      .select('id')
+      .eq('room_id', game.room_id)
+      .eq('special_role', 'merlin')
+      .maybeSingle();
+
+    const winCheck = checkWinConditions(game.quest_results, 0, !!merlinCheck);
+
+    if (winCheck.assassinPhase) {
+      const { data: updateResult, error: updateError } = await supabase
+        .from('games')
+        .update({ phase: 'assassin' })
+        .eq('id', gameId)
+        .eq('phase', 'quest_result')
+        .select()
+        .single();
+
+      if (updateError || !updateResult) {
+        return currentStateResponse(supabase, gameId, game);
+      }
+
+      await broadcastPhaseTransition(
+        gameId,
+        'assassin',
+        'quest_result',
+        'assassin_phase',
+        game.current_quest
+      );
+
+      const response: ContinueGameResponse = {
+        phase: 'assassin',
+        current_quest: game.current_quest,
+        current_leader_id: game.current_leader_id,
+      };
+      return NextResponse.json({ data: response });
+    }
+
+    if (winCheck.gameOver && winCheck.winner) {
+      const { data: updateResult, error: updateError } = await supabase
+        .from('games')
+        .update({
+          phase: 'game_over',
+          winner: winCheck.winner,
+          win_reason: winCheck.reason,
+          ended_at: new Date().toISOString(),
+        })
+        .eq('id', gameId)
+        .eq('phase', 'quest_result')
+        .select()
+        .single();
+
+      if (updateError || !updateResult) {
+        return currentStateResponse(supabase, gameId, game);
+      }
+
+      await updateRoomStatus(supabase, game.room_id, 'closed');
+      await broadcastGameOver(gameId, winCheck.winner, winCheck.reason as WinReason);
+
+      const response: ContinueGameResponse = {
+        phase: 'game_over',
+        current_quest: game.current_quest,
+        current_leader_id: game.current_leader_id,
+        winner: winCheck.winner,
+        win_reason: winCheck.reason || undefined,
+      };
+      return NextResponse.json({ data: response });
     }
 
     // Check if Lady phase should trigger (after Quest 2, 3, 4)

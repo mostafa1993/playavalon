@@ -24,6 +24,7 @@ import { RoleRevealModal } from '@/components/RoleRevealModal';
 import { Button } from '@/components/ui/Button';
 import { getPhaseName, getPhaseDescription } from '@/lib/domain/game-state-machine';
 import { getQuestRequirement } from '@/lib/domain/quest-config';
+import { checkGoodWins, checkEvilWins } from '@/lib/domain/win-conditions';
 import { Copy, Check, Eye } from 'lucide-react';
 import type { RoleDetails } from '@/types/role';
 
@@ -508,6 +509,7 @@ export function GameBoard({ gameId }: GameBoardProps) {
                 gameId={gameId}
                 questResult={game.quest_results[game.quest_results.length - 1]}
                 failsRequired={getQuestRequirement(game.player_count, game.quest_results.length).fails}
+                decidesGame={checkGoodWins(game.quest_results) || checkEvilWins(game.quest_results)}
                 onContinue={handleAction}
               />
             )}
