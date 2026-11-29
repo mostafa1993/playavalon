@@ -23,6 +23,7 @@ export const RELEASES: Release[] = [
       'The home page shows good and evil facing each other across the lake below the castle: a full background on computers, sharp up to 4K and ultrawide screens, and its own square picture on phones.',
       "Game Stats: a player's two accounts count as one, the Hall of fame is for players with 10 or more games, and equal scores rank by games played or share a place.",
       'Calls of more than 6 players receive cameras at 360p, so they run smoother.',
+      'The quest that decides the game shows its success and fail cards before the game ends.',
     ],
   },
   {
