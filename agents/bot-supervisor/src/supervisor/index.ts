@@ -5,8 +5,10 @@
  * the matching agent processes.
  *
  *   - Polls rooms table every POLL_INTERVAL_MS.
- *   - For each `status='waiting'` room with `agent_count > 0`, checks if
- *     enough bot processes are already spawned. If not, spawns more.
+ *   - For each `status='waiting'` room, compares `agent_count` (which the
+ *     manager can change in the lobby) with the bots seated or on their way:
+ *     spawns the missing ones, or stops those still on their way when it was
+ *     lowered (the app has already taken the extra seats away).
  *   - Spawned children use the existing cli/run.ts (one process per agent,
  *     per plan §4 — supabase-js auth is global per client).
  *   - Picks the smart bots first, in random order (free ones before those
@@ -14,7 +16,8 @@
  *     agents/bot-supervisor/configs/<name>.yaml (pickBots.ts).
  *   - On room transition out of 'waiting' (game starts, room closes, etc.)
  *     the supervisor doesn't kill the bots — they're playing the game and
- *     handle their own exit via game_over detection.
+ *     handle their own exit via game_over detection, or when their room or
+ *     seat is gone.
  *   - Crash-restart policy: per-(room, agent) counter. Up to 3 restarts;
  *     after that, log + give up for that slot.
  *   - SIGINT/SIGTERM → kills all child processes, exits cleanly.
@@ -246,11 +249,10 @@ function stopEarsIfDone(roomCode: string): void {
 }
 
 async function reconcileOnce(supabase: SupabaseClient, configs: AgentConfigSummary[]): Promise<void> {
-  // Find rooms that opted in and are still waiting for the manager to distribute.
+  // Rooms still waiting for the manager to distribute: the bot count can change there.
   const { data: rooms, error } = await supabase
     .from('rooms')
     .select('id, code, agent_count, expected_players')
-    .gt('agent_count', 0)
     .eq('status', 'waiting');
   if (error) {
     log.error('failed to query rooms', error);
@@ -259,27 +261,27 @@ async function reconcileOnce(supabase: SupabaseClient, configs: AgentConfigSumma
   if (!rooms || rooms.length === 0) return;
 
   for (const room of rooms) {
-    // How many bots are already in the room (joined via the engine)?
-    const { count: alreadyJoined, error: cntErr } = await supabase
-      .from('room_players')
-      .select('*', { count: 'exact', head: true })
-      .eq('room_id', room.id)
-      .eq('is_bot', true);
-    if (cntErr) {
-      log.error(`room ${room.code}: failed to count is_bot players`, cntErr);
+    const forRoom = Array.from(spawned.values()).filter((s) => s.roomCode === room.code);
+    if (room.agent_count === 0 && forRoom.length === 0) continue;
+
+    // A bot counts once, whether it has a seat, a process or both.
+    const seated = await getRoomBotUsernames(supabase, room.id);
+    const onTheirWay = forRoom.filter((s) => !seated.has(s.username));
+    const covered = seated.size + onTheirWay.length;
+
+    // The manager lowered the count in the lobby: the app took the extra seats
+    // away (those bots stop on their own); a bot still on its way stops here.
+    if (covered > room.agent_count) {
+      for (const s of onTheirWay.slice(0, covered - room.agent_count)) {
+        log.info(`room ${room.code}: bot count lowered; stopping ${s.username} before it sits down`);
+        try { s.proc.kill('SIGTERM'); } catch { /* noop */ }
+      }
       continue;
     }
-    const inFlight = Array.from(spawned.values()).filter((s) => s.roomCode === room.code).length;
-    const covered = (alreadyJoined ?? 0) + inFlight;
     const needed = room.agent_count - covered;
     if (needed <= 0) continue;
 
-    // N bots whose username isn't already in this room nor in flight for it.
-    const alreadyUsernames = await getRoomBotUsernames(supabase, room.id);
-    const inFlightUsernames = new Set(
-      Array.from(spawned.values()).filter((s) => s.roomCode === room.code).map((s) => s.username),
-    );
-    const exclude = new Set([...alreadyUsernames, ...inFlightUsernames]);
+    const exclude = new Set([...seated, ...forRoom.map((s) => s.username)]);
     const eligible = configs.filter((c) => !exclude.has(c.username));
     const busy = new Set(Array.from(spawned.values()).filter((s) => s.roomCode !== room.code).map((s) => s.username));
     const toSpawn = pickBots(eligible, needed, busy);

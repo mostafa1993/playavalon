@@ -192,6 +192,12 @@ export class AgentEngine {
       try {
         obs = await this.observer.fetch();
       } catch (err) {
+        // The room was deleted, or the manager lowered the bot count and this
+        // seat was taken away: nothing left to do here, and retrying would loop.
+        if (err instanceof ApiError && (err.code === 'ROOM_NOT_FOUND' || err.code === 'NOT_ROOM_MEMBER')) {
+          this.logger.info(`no longer in the room (${err.code}); exiting`);
+          return;
+        }
         this.logger.error('observation failed', err);
         await sleep(pollMs);
         continue;

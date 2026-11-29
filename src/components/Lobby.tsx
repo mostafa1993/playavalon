@@ -322,7 +322,9 @@ export function Lobby({
           expectedPlayers={room.room.expected_players}
           roleConfig={room.room.role_config}
           introPhaseEnabled={room.room.intro_phase_enabled}
-          seatedPlayers={room.players.length}
+          agentCount={room.room.agent_count}
+          peopleSeated={room.players.filter((p) => !p.is_bot).length}
+          botsSeated={room.players.filter((p) => p.is_bot).length}
           isSaving={isUpdatingConfig}
           error={updateConfigError}
           onSave={onUpdateConfig}

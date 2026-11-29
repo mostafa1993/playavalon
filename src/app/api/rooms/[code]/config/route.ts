@@ -1,13 +1,15 @@
 /**
  * API Route: POST /api/rooms/[code]/config
- * Manager edits the room setup (role configuration, player count, intro round)
- * while the room is still in the lobby (status === 'waiting'), before roles are
- * distributed. Re-validates the full config against the effective player count.
+ * Manager edits the room setup (role configuration, player count, intro round,
+ * bot count) while the room is still in the lobby (status === 'waiting'),
+ * before roles are distributed. Re-validates the full config against the
+ * effective player count. More bots: the bot supervisor seats them. Fewer: the
+ * newest bots lose their seats here, and their processes stop on their own.
  */
 
 import { NextResponse } from 'next/server';
 import { getCurrentUser, createServiceClient } from '@/lib/supabase/server';
-import { findRoomByCode, getRoomPlayerCount } from '@/lib/supabase/rooms';
+import { findRoomByCode, getRoomMembers } from '@/lib/supabase/rooms';
 import { validateRoomCode } from '@/lib/domain/validation';
 import { validateRoleConfig } from '@/lib/domain/role-config';
 import { MIN_PLAYERS, MAX_PLAYERS } from '@/lib/utils/constants';
@@ -37,6 +39,7 @@ export async function POST(request: Request, { params }: RouteParams) {
       role_config?: unknown;
       expected_players?: unknown;
       intro_phase_enabled?: unknown;
+      agent_count?: unknown;
     } | null;
     if (!body) {
       return errors.invalidRequest('Expected a JSON body');
@@ -62,6 +65,21 @@ export async function POST(request: Request, { params }: RouteParams) {
     }
     const newConfig = body.role_config !== undefined ? pickRoleConfig(body.role_config) : room.role_config;
 
+    // Who sits in the room now; the newest bots are the first to leave.
+    const seats = await getRoomMembers(supabase, room.id);
+    const bots = seats.filter((s) => s.is_bot).sort((a, b) => b.joined_at.localeCompare(a.joined_at));
+    const people = seats.length - bots.length;
+
+    let newAgents = room.agent_count;
+    if (body.agent_count !== undefined) {
+      const n = body.agent_count;
+      if (typeof n !== 'number' || !Number.isInteger(n) || n < 0) {
+        return errors.invalidRequest('agent_count must be a whole number of 0 or more');
+      }
+      newAgents = n;
+    }
+    const leaving = bots.slice(0, Math.max(0, bots.length - newAgents));
+
     let newExpected = room.expected_players;
     if (body.expected_players !== undefined) {
       const n = body.expected_players;
@@ -74,7 +92,7 @@ export async function POST(request: Request, { params }: RouteParams) {
       // Decrease is only allowed down to the number of people currently seated
       // (humans + bots). Increase is always fine up to MAX_PLAYERS. If someone
       // leaves, the floor drops and a further decrease becomes possible.
-      const seated = await getRoomPlayerCount(supabase, room.id);
+      const seated = seats.length - leaving.length;
       if (n < seated) {
         return errors.invalidRequest(
           `Cannot reduce below the ${seated} player(s) already in the room. Ask someone to leave first.`
@@ -87,6 +105,17 @@ export async function POST(request: Request, { params }: RouteParams) {
       body.intro_phase_enabled !== undefined
         ? body.intro_phase_enabled === true
         : room.intro_phase_enabled;
+
+    // Bots fill empty seats: at least one seat stays for a person, and every
+    // bot needs a seat beside the people already here.
+    if (newAgents >= newExpected) {
+      return errors.invalidRequest(`At most ${newExpected - 1} bot(s) with ${newExpected} players: at least one seat is for a person`);
+    }
+    if (people + newAgents > newExpected) {
+      return errors.invalidRequest(
+        `Only ${newExpected - people} seat(s) are free for bots: ${people} ${people === 1 ? 'person is' : 'people are'} already in the room`
+      );
+    }
 
     // Re-validate the role config against the effective player count.
     const configValidation = validateRoleConfig(newConfig, newExpected);
@@ -106,6 +135,7 @@ export async function POST(request: Request, { params }: RouteParams) {
         expected_players: newExpected,
         lady_of_lake_enabled: newConfig.ladyOfLake || false,
         intro_phase_enabled: newIntro,
+        agent_count: newAgents,
       })
       .eq('id', room.id)
       .eq('status', 'waiting')
@@ -113,11 +143,22 @@ export async function POST(request: Request, { params }: RouteParams) {
     if (updateErr) throw updateErr;
     if (!updated || updated.length === 0) return errors.roomNotWaiting();
 
+    if (leaving.length > 0) {
+      const { error: leaveErr } = await supabase
+        .from('room_players')
+        .delete()
+        .eq('room_id', room.id)
+        .eq('is_bot', true)
+        .in('player_id', leaving.map((b) => b.player_id));
+      if (leaveErr) throw leaveErr;
+    }
+
     return NextResponse.json({
       data: {
         expected_players: newExpected,
         role_config: pickRoleConfig(newConfig),
         intro_phase_enabled: newIntro,
+        agent_count: newAgents,
       },
     });
   } catch (error) {
