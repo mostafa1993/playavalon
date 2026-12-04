@@ -9,10 +9,6 @@ import type { RawStats } from './build';
 /** second account → main account (the one still in use). */
 export const SAME_PLAYER: Record<string, string> = {
   '7b280d9b-7404-4037-8b43-d4e28159a3e6': 'de2f4646-26a0-406c-a777-d81af3ee0127', // fardin63 → amirfardin
-  '812b3ef3-aa85-4a95-99e8-b9e9571fe4ca': 'e74d0d19-6b7c-4aa9-a8ea-a8853a3f11b1', // nilou → niloublue
-  '024195c3-0446-4ab6-9fed-2e03026ef463': '0ab31244-b136-42a0-bae3-06a59cdea2ca', // alireza1 → alireza
-  '7700eb46-dcb5-48e7-95d7-4f2cb9dc5fe5': '0ab31244-b136-42a0-bae3-06a59cdea2ca', // alireza100 → alireza
-  '7b02560a-fa02-4d26-9286-785cd4f3cc4c': 'd69d974c-e8bc-41b6-8ab1-3632fb910bb2', // ali (Hajjj Aliii) → mosi (Haj Ali)
 };
 
 export function mergeSamePlayers(raw: RawStats, same: Record<string, string> = SAME_PLAYER): RawStats {
