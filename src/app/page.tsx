@@ -10,7 +10,7 @@ import { HomeHeader } from '@/components/HomeHeader';
 import { useAuth } from '@/hooks/useAuth';
 import { validateRoomCode } from '@/lib/domain/validation';
 import type { RoleConfig } from '@/types/role-config';
-import { BarChart3, BookOpen, Heart, LogOut, Sparkles, Swords } from 'lucide-react';
+import { BarChart3, BookOpen, Heart, LogOut, Sparkles, Swords, UserRound } from 'lucide-react';
 import { APP_VERSION } from '@/lib/releases';
 
 export default function Home() {
@@ -156,13 +156,21 @@ export default function Home() {
 
   return (
     <div className="isolate min-h-screen flex flex-col items-center pb-10 sm:justify-center sm:py-10 relative">
-      <button
-        onClick={signOut}
-        className="absolute top-4 right-4 z-10 rounded-md bg-avalon-midnight/60 px-2 py-1 text-avalon-text-secondary hover:text-avalon-gold text-xs inline-flex items-center gap-1 backdrop-blur-sm"
-        title="Log out"
-      >
-        <LogOut size={14} /> Log out
-      </button>
+      <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
+        <Link
+          href="/account"
+          className="rounded-md bg-avalon-midnight/60 px-2 py-1 text-avalon-text-secondary hover:text-avalon-gold text-xs inline-flex items-center gap-1 backdrop-blur-sm"
+        >
+          <UserRound size={14} /> Account
+        </Link>
+        <button
+          onClick={signOut}
+          className="rounded-md bg-avalon-midnight/60 px-2 py-1 text-avalon-text-secondary hover:text-avalon-gold text-xs inline-flex items-center gap-1 backdrop-blur-sm"
+          title="Log out"
+        >
+          <LogOut size={14} /> Log out
+        </button>
+      </div>
 
       <HomeHeader />
       <div className="w-full px-4 flex flex-col items-center">

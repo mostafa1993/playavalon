@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server';
 import { createServiceClient, createRouteClient } from '@/lib/supabase/server';
+import {
+  displayNameProblem,
+  normalizeUsername,
+  passwordProblem,
+  usernameProblem,
+} from '@/lib/domain/account';
 
-const USERNAME_REGEX = /^[a-zA-Z0-9_]{3,20}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MIN_PASSWORD_LENGTH = 8;
-const MAX_DISPLAY_NAME_LENGTH = 30;
 
 interface SignupBody {
   username: string;
@@ -21,31 +24,25 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
   }
 
-  const username = (body.username ?? '').trim().toLowerCase();
+  const username = normalizeUsername(body.username ?? '');
   const email = (body.email ?? '').trim().toLowerCase();
   const password = body.password ?? '';
   const displayName = (body.displayName ?? '').trim();
 
-  if (!USERNAME_REGEX.test(username)) {
-    return NextResponse.json(
-      { error: 'Username must be 3-20 characters, letters/numbers/underscores only' },
-      { status: 400 }
-    );
+  const usernameError = usernameProblem(username);
+  if (usernameError) {
+    return NextResponse.json({ error: usernameError }, { status: 400 });
   }
   if (!EMAIL_REGEX.test(email)) {
     return NextResponse.json({ error: 'Invalid email address' }, { status: 400 });
   }
-  if (password.length < MIN_PASSWORD_LENGTH) {
-    return NextResponse.json(
-      { error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` },
-      { status: 400 }
-    );
+  const passwordError = passwordProblem(password);
+  if (passwordError) {
+    return NextResponse.json({ error: passwordError }, { status: 400 });
   }
-  if (displayName.length === 0 || displayName.length > MAX_DISPLAY_NAME_LENGTH) {
-    return NextResponse.json(
-      { error: `Display name must be 1-${MAX_DISPLAY_NAME_LENGTH} characters` },
-      { status: 400 }
-    );
+  const displayNameError = displayNameProblem(displayName);
+  if (displayNameError) {
+    return NextResponse.json({ error: displayNameError }, { status: 400 });
   }
 
   const service = createServiceClient();

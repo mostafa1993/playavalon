@@ -10,6 +10,7 @@ export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -17,14 +18,17 @@ export default function ForgotPasswordPage() {
 
     const supabase = getSupabaseClient();
     const redirectTo =
-      typeof window !== 'undefined'
-        ? `${window.location.origin}/reset-password`
-        : undefined;
+      typeof window !== 'undefined' ? `${window.location.origin}/reset-password` : undefined;
 
-    await supabase.auth.resetPasswordForEmail(email, { redirectTo });
-
-    setSubmitted(true);
+    // Unknown addresses succeed too (nobody learns who has an account); an
+    // error means the email could not be sent.
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
     setIsSubmitting(false);
+    if (error) {
+      setSendError("We couldn't send the email right now. Please try again later.");
+      return;
+    }
+    setSubmitted(true);
   };
 
   return (
@@ -40,11 +44,10 @@ export default function ForgotPasswordPage() {
         {submitted ? (
           <div className="bg-avalon-navy/50 border border-avalon-dark-border rounded-lg p-4 text-center space-y-2">
             <p className="text-avalon-text">
-              If <span className="text-avalon-gold">{email}</span> is registered, a reset link is on its way.
+              If <span className="text-avalon-gold">{email}</span> is registered, a reset link is on
+              its way.
             </p>
-            <p className="text-avalon-text-muted text-sm">
-              Check your inbox (and spam folder).
-            </p>
+            <p className="text-avalon-text-muted text-sm">Check your inbox (and spam folder).</p>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -57,6 +60,11 @@ export default function ForgotPasswordPage() {
               required
               fullWidth
             />
+            {sendError && (
+              <p className="text-evil-light text-sm text-center" role="alert">
+                {sendError}
+              </p>
+            )}
             <Button type="submit" variant="primary" fullWidth isLoading={isSubmitting}>
               Send reset link
             </Button>
