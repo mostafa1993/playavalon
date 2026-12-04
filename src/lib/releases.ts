@@ -16,7 +16,7 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
-    version: '1.0.4',
+    version: '1.1.0',
     date: '2026-12-04',
     title: 'Your account, and AI players on demand',
     highlights: [
