@@ -44,7 +44,7 @@ export function HomeHeader() {
           AVALON
         </h1>
         <p className="italic text-avalon-text-secondary [text-shadow:0_1px_8px_rgba(0,0,0,0.9)]">
-          The Resistance: Social Deduction
+          A game of hidden loyalties
         </p>
       </div>
     </header>

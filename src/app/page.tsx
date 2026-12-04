@@ -145,6 +145,9 @@ export default function Home() {
               </Link>{' '}
               • For 5-10 players • Real-time multiplayer
             </p>
+            <p className="text-avalon-text-muted/70 text-[11px]">
+              Fan-made, not affiliated with Indie Boards &amp; Cards.
+            </p>
           </div>
         </div>
       </div>
@@ -255,6 +258,9 @@ export default function Home() {
               v{APP_VERSION}
             </Link>{' '}
             • For 5-10 players • Real-time multiplayer
+          </p>
+          <p className="text-avalon-text-muted/70 text-[11px]">
+            Fan-made, not affiliated with Indie Boards &amp; Cards.
           </p>
         </div>
       </div>
