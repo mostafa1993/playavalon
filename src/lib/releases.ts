@@ -20,7 +20,7 @@ export const RELEASES: Release[] = [
     date: '2026-12-04',
     title: 'Your account, and AI players on demand',
     highlights: [
-      'An Account page, next to Log out: change your display name, username and password.',
+      'An Account page, next to Log out: change your display name, username, email and password.',
       'Forgot your password? The reset email now really arrives.',
       'In the lobby, Edit setup changes how many AI players join: more come in, or the last to arrive leave.',
     ],

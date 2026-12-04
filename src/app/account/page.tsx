@@ -1,8 +1,9 @@
 'use client';
 
 /**
- * Account: the signed-in player changes their display name, username and
- * password. The email is shown; changing it needs the site to send emails.
+ * Account: the signed-in player changes their display name, username,
+ * password and email. A new email takes effect once the link sent to it is
+ * clicked; the link lands back here with ?email=confirmed.
  */
 
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
@@ -79,6 +80,19 @@ export default function AccountPage() {
   const [confirm, setConfirm] = useState('');
   const [passwordStatus, setPasswordStatus] = useState<Status>({ kind: 'idle' });
 
+  const [newEmail, setNewEmail] = useState('');
+  const [emailPassword, setEmailPassword] = useState('');
+  const [emailStatus, setEmailStatus] = useState<Status>({ kind: 'idle' });
+
+  // Back from the confirmation link: say so, and tidy the address bar.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('email') === 'confirmed') {
+      setEmailStatus({ kind: 'saved', message: 'Your new email is confirmed' });
+      window.history.replaceState(null, '', '/account');
+    }
+  }, []);
+
   useEffect(() => {
     if (profile) {
       setDisplayName(profile.display_name);
@@ -134,6 +148,21 @@ export default function AccountPage() {
     setNext('');
     setConfirm('');
     setPasswordStatus({ kind: 'saved', message: 'Password changed' });
+  };
+
+  const saveEmail = async (e: FormEvent) => {
+    e.preventDefault();
+    setEmailStatus({ kind: 'saving' });
+    const error = await post('/api/account/email', {
+      email: newEmail,
+      current_password: emailPassword,
+      redirect_to: `${window.location.origin}/account?email=confirmed`,
+    });
+    if (error) return setEmailStatus({ kind: 'error', message: error });
+    setNewEmail('');
+    setEmailPassword('');
+    await refresh();
+    setEmailStatus({ kind: 'saved', message: 'Link sent' });
   };
 
   return (
@@ -235,9 +264,47 @@ export default function AccountPage() {
 
         <Section icon={<Mail size={18} aria-hidden />} title="Email">
           <p className="text-sm text-avalon-text">{user.email}</p>
-          <p className="mt-2 text-xs text-avalon-text-muted">
-            Used to reset your password. Changing it here is coming soon.
+          <p className="mt-1 text-xs text-avalon-text-muted">
+            Used to reset your password, so it should be a real address you can open.
           </p>
+          {user.pending_email && (
+            <p className="mt-3 rounded-lg border border-avalon-gold/30 bg-avalon-gold/10 px-3 py-2 text-sm text-avalon-text">
+              We sent a confirmation link to{' '}
+              <span className="text-avalon-gold">{user.pending_email}</span>. Click it to finish the
+              change (check spam too).
+            </p>
+          )}
+          <form onSubmit={saveEmail} className="mt-4 space-y-4">
+            <Input
+              label="New email"
+              type="email"
+              value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)}
+              autoComplete="email"
+              required
+              fullWidth
+            />
+            <Input
+              label="Current password"
+              type="password"
+              value={emailPassword}
+              onChange={(e) => setEmailPassword(e.target.value)}
+              autoComplete="current-password"
+              required
+              fullWidth
+            />
+            <div className="flex items-center gap-3">
+              <Button
+                type="submit"
+                variant="primary"
+                isLoading={emailStatus.kind === 'saving'}
+                disabled={!newEmail || !emailPassword}
+              >
+                Send confirmation link
+              </Button>
+              <StatusLine status={emailStatus} />
+            </div>
+          </form>
         </Section>
       </main>
     </div>

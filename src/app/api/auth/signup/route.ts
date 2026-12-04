@@ -2,12 +2,12 @@ import { NextResponse } from 'next/server';
 import { createServiceClient, createRouteClient } from '@/lib/supabase/server';
 import {
   displayNameProblem,
+  emailProblem,
+  normalizeEmail,
   normalizeUsername,
   passwordProblem,
   usernameProblem,
 } from '@/lib/domain/account';
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 interface SignupBody {
   username: string;
@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   }
 
   const username = normalizeUsername(body.username ?? '');
-  const email = (body.email ?? '').trim().toLowerCase();
+  const email = normalizeEmail(body.email ?? '');
   const password = body.password ?? '';
   const displayName = (body.displayName ?? '').trim();
 
@@ -33,8 +33,9 @@ export async function POST(request: Request) {
   if (usernameError) {
     return NextResponse.json({ error: usernameError }, { status: 400 });
   }
-  if (!EMAIL_REGEX.test(email)) {
-    return NextResponse.json({ error: 'Invalid email address' }, { status: 400 });
+  const emailError = emailProblem(email);
+  if (emailError) {
+    return NextResponse.json({ error: emailError }, { status: 400 });
   }
   const passwordError = passwordProblem(password);
   if (passwordError) {

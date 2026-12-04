@@ -1,13 +1,6 @@
 'use client';
 
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-  useCallback,
-  type ReactNode,
-} from 'react';
+import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 
 export interface PlayerProfile {
@@ -19,6 +12,8 @@ export interface PlayerProfile {
 interface AuthUser {
   id: string;
   email: string | null;
+  /** A new email waiting for its confirmation link to be clicked. */
+  pending_email: string | null;
 }
 
 interface AuthContextValue {

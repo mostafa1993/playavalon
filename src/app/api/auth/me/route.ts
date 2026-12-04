@@ -15,7 +15,8 @@ export async function GET() {
     .maybeSingle();
 
   return NextResponse.json({
-    user: { id: user.id, email: user.email ?? null },
+    // pending_email: a change waiting for its confirmation link to be clicked.
+    user: { id: user.id, email: user.email ?? null, pending_email: user.new_email ?? null },
     profile: profile ?? null,
   });
 }
