@@ -162,4 +162,7 @@ This project uses:
 
 ## License
 
-Private - All rights reserved
+The work by mostafa1993 is under the MIT License. The original code by Ehsan
+Sabaghian (from github.com/ehsanbiostat/avalon_2) stays all rights reserved
+unless Ehsan agrees otherwise. See [LICENSE](LICENSE) for the details and for
+third-party files.
