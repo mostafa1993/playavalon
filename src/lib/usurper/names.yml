@@ -49,7 +49,7 @@ edict:
   traitor: Fascist
 
 # The count of governments that failed in a row: "the election tracker grows by one".
-unrest: election tracker
+unrest: the election tracker
 
 votes:
   aye: Ja!

@@ -7,7 +7,7 @@ import {
   USURPER_CROWN_THRESHOLD,
   VETO_THRESHOLD,
 } from '@/lib/usurper/setup';
-import { W } from '@/lib/usurper/names';
+import { W, label } from '@/lib/usurper/names';
 import { POWER_TEXT } from '@/lib/usurper/text';
 import type { Power, UsurperView } from '@/lib/usurper/types';
 
@@ -108,7 +108,7 @@ export function EdictTracks({ board }: { board: UsurperView['board'] }) {
           className="flex items-center gap-2"
           title={`Each government that fails adds one. The third in a row passes the top ${W.edict} of the deck.`}
         >
-          <span className="font-semibold uppercase tracking-wider text-avalon-text-muted">{W.unrest}</span>
+          <span className="font-semibold uppercase tracking-wider text-avalon-text-muted">{label(W.unrest)}</span>
           <span className="flex gap-1">
             {Array.from({ length: UNREST_LIMIT }).map((_, i) => (
               <span

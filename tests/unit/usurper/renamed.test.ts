@@ -17,7 +17,7 @@ const OTHER = vi.hoisted(() => ({
   },
   offices: { regent: 'Speaker', steward: 'Scribe' },
   edict: { one: 'decree', many: 'decrees', loyal: 'Fair', traitor: 'Foul' },
-  unrest: 'turmoil',
+  unrest: 'the turmoil',
   votes: { aye: 'Yes', nay: 'No' },
   veto: 'refusal',
   powers: {
@@ -110,9 +110,13 @@ describe('with other names in names.yml', () => {
     for (const name of ['Keepers', 'Schemers', 'Pretender', 'Speaker', 'Scribe', 'Fair decrees', 'Foul decrees']) {
       expect(rules).toContain(name);
     }
-    for (const name of ['Turmoil', 'Yes or No', 'a refusal', 'an Audit', 'Summons', 'Omen', 'Exile', 'exiled']) {
+    for (const name of ['Yes or No', 'a refusal', 'an Audit', 'Summons', 'Omen', 'Exile', 'exiled']) {
       expect(rules).toContain(name);
     }
+    // A name written with "the": kept in the sentences, left out of the heading
+    expect(rules).toContain('adds one to the turmoil');
+    expect(rules).toContain('The turmoil also returns to zero');
+    expect(rules).toMatch(/Turmoil\s+Every government/);
     expect(rules).toContain('The hall is dark.');
     expect(rules).toContain('audit, summon or exile');
   });
@@ -190,6 +194,15 @@ describe('with other names in names.yml', () => {
         state = applyAction(state, playerId, action, pick);
       }
     }
+
+    const board = viewFor(createGame(players(5), seededRandom()), 'p1', {
+      displayNames,
+      connected: {},
+      abandoned: false,
+    }).board;
+    const tracks = render(createElement(EdictTracks, { board }));
+    expect(tracks).toContain('Turmoil');
+    expect(tracks).not.toMatch(/the turmoil/i);
 
     // The games together went through all there is to show
     expect([...seenPhases].sort()).toEqual(

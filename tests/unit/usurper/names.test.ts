@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect } from 'vitest';
 import { Credit } from '@/components/usurper/Credit';
 import { UsurperRules } from '@/components/usurper/UsurperRules';
-import { NAMES, W, a, cap, readNames } from '@/lib/usurper/names';
+import { NAMES, W, a, cap, label, readNames } from '@/lib/usurper/names';
 
 /** A copy of the names file with one name changed (undefined takes it out) */
 function namesWith(path: string, value: unknown): unknown {
@@ -68,6 +68,18 @@ describe('a', () => {
   it('says "a" before a vowel letter that sounds like a consonant', () => {
     expect(a('Usurper')).toBe('a Usurper');
     expect(a('union')).toBe('a union');
+  });
+});
+
+describe('label', () => {
+  it('gives a name a capital', () => {
+    expect(label('unrest')).toBe('Unrest');
+  });
+
+  it('leaves out the "the" a name is written with for its sentences', () => {
+    expect(label('the tally')).toBe('Tally');
+    expect(label('The tally')).toBe('Tally');
+    expect(label('theatre')).toBe('Theatre');
   });
 });
 

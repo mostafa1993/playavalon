@@ -63,9 +63,17 @@ export function readNames(content: unknown): Names {
 
 export const NAMES = readNames(file);
 
-/** With a capital first letter, for the start of a sentence or a label. */
+/** With a capital first letter, for the start of a sentence. */
 export function cap(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/**
+ * As a label or a heading. A name that needs "the" in a sentence is written
+ * with it in names.yml ("the tally grows by one"); a label leaves it out.
+ */
+export function label(text: string): string {
+  return cap(text.replace(/^the\s+/i, ''));
 }
 
 /**

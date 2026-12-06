@@ -12,7 +12,7 @@ import {
   roleCounts,
   traitorTrack,
 } from '@/lib/usurper/setup';
-import { NAMES, W, a, cap } from '@/lib/usurper/names';
+import { NAMES, W, a, cap, label } from '@/lib/usurper/names';
 import { GAME_STORY, POWER_TEXT } from '@/lib/usurper/text';
 import type { Power } from '@/lib/usurper/types';
 import { Credit } from './Credit';
@@ -150,7 +150,7 @@ export function UsurperRules() {
         </p>
       </Section>
 
-      <Section title={cap(W.unrest)}>
+      <Section title={label(W.unrest)}>
         <p>
           Every government that fails adds one to {W.unrest}. On the {UNREST_LIMIT}rd failure in a
           row the top {W.edict} of the deck is passed by itself: it gives no power, {W.unrest}{' '}
