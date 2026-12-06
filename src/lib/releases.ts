@@ -18,6 +18,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.2.1',
+    date: '2026-12-06',
+    title: 'The new game at the round table',
+    highlights: [
+      `${GAME_NAME} now looks like Avalon: the players sit at the same round table, and voting works the same way, with every vote shown at the table once all are in.`,
+      "Its board is drawn as two rows of circles, like Avalon's quests.",
+    ],
+  },
+  {
     version: '1.2.0',
     date: '2026-12-06',
     title: 'A second game',
