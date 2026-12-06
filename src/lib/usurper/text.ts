@@ -171,3 +171,68 @@ export function describeLogEntry(entry: LogEntry, name: (playerId: string) => st
       return `${TEAM_NAME[entry.winner]} win. ${WIN_REASON_TEXT[entry.reason]}`;
   }
 }
+
+/** The moment the game is in, named and said in a line: the top of the game's screen */
+export function describePhase(view: UsurperView): { name: string; description: string } {
+  switch (view.phase) {
+    case 'nomination':
+      return { name: 'Nomination', description: `The ${W.regent} names ${a(W.steward)}` };
+    case 'election':
+      return { name: 'Election', description: 'Everyone votes on the pair' };
+    case 'regent_discard':
+    case 'steward_enact':
+      return {
+        name: cap(W.edicts),
+        description: `The ${W.regent} and the ${W.steward} pass ${a(W.edict)}`,
+      };
+    case 'veto':
+      return { name: cap(W.veto), description: `The ${W.regent} accepts or refuses` };
+    case 'power':
+      return view.power
+        ? { name: POWER_TEXT[view.power].name, description: POWER_TEXT[view.power].short }
+        : { name: 'Power', description: '' };
+    case 'game_over':
+      return {
+        name: 'Game Over',
+        description: view.winner ? `${TEAM_NAME[view.winner]} win` : 'The game was abandoned',
+      };
+  }
+}
+
+/** A name that fits the centre of the table */
+function shortName(name: string): string {
+  return name.length > 15 ? `${name.slice(0, 15)}...` : name;
+}
+
+/** The two lines at the centre of the table */
+export function describeTable(
+  view: UsurperView,
+  name: (playerId: string) => string
+): { line1: string; line2: string } {
+  const round = `Round ${view.round}`;
+  const regent = shortName(name(view.regent_id));
+  const iAmRegent = view.me.id === view.regent_id;
+  const iAmSteward = view.me.id === view.steward_id;
+
+  switch (view.phase) {
+    case 'nomination':
+      return { line1: round, line2: iAmRegent ? `Name your ${W.steward}` : `${regent} is choosing` };
+    case 'election':
+      return { line1: round, line2: 'Vote on the pair' };
+    case 'regent_discard':
+      return { line1: round, line2: iAmRegent ? `Throw one ${W.edict} away` : `${regent} is choosing` };
+    case 'steward_enact':
+      return {
+        line1: round,
+        line2: iAmSteward
+          ? `Pass one ${W.edict}`
+          : `${view.steward_id ? shortName(name(view.steward_id)) : 'Someone'} is choosing`,
+      };
+    case 'veto':
+      return { line1: round, line2: iAmRegent ? `Accept the ${W.veto}?` : `${regent} is deciding` };
+    case 'power':
+      return { line1: round, line2: view.power ? POWER_TEXT[view.power].name : 'Waiting' };
+    case 'game_over':
+      return { line1: 'Game Over', line2: view.winner ? `${TEAM_NAME[view.winner]} win` : 'Abandoned' };
+  }
+}

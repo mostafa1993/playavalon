@@ -103,6 +103,7 @@ src/
 ├── components/
 │   ├── game/              # Avalon's screens
 │   ├── usurper/           # Usurper's screens
+│   ├── table/             # The round table both games are played at
 │   ├── lobby/             # The lobby's setup cards
 │   └── ui/                # Reusable UI components
 ├── hooks/                 # Custom React hooks
@@ -138,6 +139,10 @@ game is the same for both:
 5. When the game ends, any player presses "Play again": one new room opens with
    the same settings, every player still on the game-over screen is moved into
    its lobby, and anyone who comes back later gets a "Join next game" button.
+
+Both games are played at the same round table (`src/components/table/RoundTable.tsx`):
+the players in a circle, the crown on whoever leads the round, and every vote
+shown on the seats for a moment once all are in.
 
 The two sections below have the same parts: about the game, its rules, its
 setup, its AI players, what else comes with it, and where it is in the code.

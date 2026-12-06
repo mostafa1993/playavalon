@@ -12,13 +12,14 @@ interface EdictCardProps {
 }
 
 const STYLE: Record<Edict, { idle: string; selected: string }> = {
+  // The colours of the board's two rows of circles
   loyal: {
-    idle: 'border-good/50 bg-good/15 text-good-light',
-    selected: 'border-good bg-good/40 text-white ring-2 ring-good ring-offset-2 ring-offset-avalon-navy',
+    idle: 'border-emerald-500/60 bg-emerald-500/15 text-emerald-400',
+    selected: 'border-emerald-400 bg-emerald-600/50 text-white ring-2 ring-emerald-400 ring-offset-2 ring-offset-avalon-navy',
   },
   traitor: {
-    idle: 'border-evil/50 bg-evil/15 text-evil-light',
-    selected: 'border-evil bg-evil/40 text-white ring-2 ring-evil ring-offset-2 ring-offset-avalon-navy',
+    idle: 'border-red-500/60 bg-red-500/15 text-red-400',
+    selected: 'border-red-400 bg-red-600/50 text-white ring-2 ring-red-400 ring-offset-2 ring-offset-avalon-navy',
   },
 };
 

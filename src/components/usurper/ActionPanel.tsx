@@ -10,7 +10,7 @@ import { EdictCard } from './EdictCard';
 
 interface ActionPanelProps {
   view: UsurperView;
-  /** The player picked in the seat list, for a nomination or a power */
+  /** The player picked at the table, for a nomination or a power */
   selectedId: string | null;
   acting: boolean;
   actionError: string | null;
@@ -19,8 +19,12 @@ interface ActionPanelProps {
 
 const SILENCE = `The ${W.regent} and the ${W.steward} stay silent until ${a(W.edict)} is passed.`;
 
+const hint = 'text-sm text-avalon-silver/60';
+const waiting = 'text-avalon-silver/60 animate-pulse';
+
 /**
- * What is happening now, and the controls of whoever has to move.
+ * Under the table: what is happening now, and the controls of whoever has to
+ * move. Laid out like Avalon's panels (TeamProposal, VotingPanel).
  */
 export function ActionPanel({ view, selectedId, acting, actionError, act }: ActionPanelProps) {
   // The edict picked in hand, by its place
@@ -36,82 +40,107 @@ export function ActionPanel({ view, selectedId, acting, actionError, act }: Acti
   const iAmSteward = view.me.id === view.steward_id;
   const selectedName = selectedId ? name(selectedId) : null;
 
-  let title: string;
-  let body: React.ReactNode = null;
-  let myMove = false;
+  let body: React.ReactNode;
 
   switch (view.phase) {
     case 'nomination': {
-      if (iAmRegent) {
-        myMove = true;
-        title = `You are the ${W.regent}: name your ${W.steward}`;
-        body = (
-          <>
-            <p className="text-sm text-avalon-text-secondary">
-              Pick a player from the {W.table} below. Talk it over first: everyone votes on the pair.
-            </p>
-            <Button
-              variant="primary"
-              size="sm"
-              disabled={!selectedId || acting}
-              onClick={() => selectedId && act({ type: 'nominate', targetId: selectedId })}
-            >
-              {selectedName ? `Nominate ${selectedName}` : 'Pick a player'}
-            </Button>
-          </>
-        );
-      } else {
-        title = `${regent} is the ${W.regent} and is choosing ${a(W.steward)}`;
-      }
+      body = iAmRegent ? (
+        <>
+          <p className={hint}>
+            You are the {W.regent}: pick your {W.steward} at the table. Talk it over first: everyone votes on the
+            pair.
+          </p>
+          <Button
+            variant="primary"
+            disabled={!selectedId || acting}
+            isLoading={acting}
+            onClick={() => selectedId && act({ type: 'nominate', targetId: selectedId })}
+          >
+            {selectedName ? `Nominate ${selectedName}` : 'Pick a player'}
+          </Button>
+        </>
+      ) : (
+        <p className={waiting}>
+          Waiting for {regent} to name {a(W.steward)}...
+        </p>
+      );
       break;
     }
 
     case 'election': {
-      title = `Vote: ${regent} as ${W.regent}, ${steward} as ${W.steward}`;
       const crownRisk = view.board.traitor >= USURPER_CROWN_THRESHOLD;
       body = (
         <>
+          <p className="text-sm text-avalon-silver/80">
+            {regent} as {W.regent}, {steward} as {W.steward}
+          </p>
           {crownRisk && (
-            <p className="text-sm font-semibold text-evil-light">
+            <p className="text-sm font-semibold text-red-400">
               If {steward} is the {W.usurper} and this vote passes, the {W.traitors} win.
             </p>
           )}
-          {!view.me.alive ? (
-            <p className="text-sm text-avalon-text-muted">You were {W.executed} and don’t vote.</p>
-          ) : view.my_ballot ? (
-            <p className="text-sm text-avalon-text-secondary">
-              You voted <span className="font-bold uppercase">{BALLOT_NAME[view.my_ballot]}</span>.
+
+          {/* Vote progress */}
+          <div className="w-full">
+            <p className={`${hint} mb-2`}>
+              {view.ballots_cast} / {view.ballots_needed} votes submitted
             </p>
+            <div className="mx-auto h-2 w-full max-w-xs overflow-hidden rounded-full bg-avalon-dark-blue">
+              <div
+                className="h-full bg-gradient-to-r from-avalon-gold to-amber-500 transition-all duration-300"
+                style={{ width: `${(view.ballots_cast / view.ballots_needed) * 100}%` }}
+              />
+            </div>
+          </div>
+
+          {!view.me.alive ? (
+            <p className={hint}>You were {W.executed} and don’t vote.</p>
+          ) : view.my_ballot ? (
+            <div>
+              <p className="text-avalon-silver/80">
+                You voted:{' '}
+                <span className={view.my_ballot === 'aye' ? 'text-emerald-400' : 'text-red-400'}>
+                  {view.my_ballot === 'aye' ? '👍' : '👎'} {BALLOT_NAME[view.my_ballot]}
+                </span>
+              </p>
+              <p className={`${waiting} mt-2 text-sm`}>Waiting for others to vote...</p>
+            </div>
           ) : (
-            <div className="flex gap-2">
-              <Button variant="primary" size="sm" disabled={acting} onClick={() => act({ type: 'vote', ballot: 'aye' })}>
-                {W.aye}
+            <div className="flex justify-center gap-4">
+              <Button
+                variant="primary"
+                disabled={acting}
+                isLoading={acting}
+                onClick={() => act({ type: 'vote', ballot: 'aye' })}
+                className="min-w-[120px] !bg-emerald-600 hover:!bg-emerald-500"
+              >
+                👍 {W.aye}
               </Button>
-              <Button variant="danger" size="sm" disabled={acting} onClick={() => act({ type: 'vote', ballot: 'nay' })}>
-                {W.nay}
+              <Button
+                variant="primary"
+                disabled={acting}
+                isLoading={acting}
+                onClick={() => act({ type: 'vote', ballot: 'nay' })}
+                className="min-w-[120px] !bg-red-600 hover:!bg-red-500"
+              >
+                👎 {W.nay}
               </Button>
             </div>
           )}
-          <p className="text-xs text-avalon-text-muted">
-            {view.ballots_cast} of {view.ballots_needed} have voted. Ballots are shown when everyone has.
-          </p>
         </>
       );
-      myMove = view.me.alive && !view.my_ballot;
       break;
     }
 
     case 'regent_discard': {
-      if (iAmRegent && view.hand) {
-        myMove = true;
-        title = `Throw one ${W.edict} away`;
-        body = (
+      body =
+        iAmRegent && view.hand ? (
           <>
-            <p className="text-sm text-avalon-text-secondary">
-              The other two go to {steward}. Don’t signal which ones: no talking with the {W.steward} until{' '}
-              {a(W.edict)} is passed.
+            <p className={hint}>
+              Throw one {W.edict} away: the other two go to {steward}. Don’t signal which ones: no talking with the{' '}
+              {W.steward} until {a(W.edict)} is passed.
             </p>
-            <div className="flex gap-2">
+            <div className="flex justify-center gap-2">
               {view.hand.map((edict, i) => (
                 <EdictCard
                   key={i}
@@ -124,33 +153,34 @@ export function ActionPanel({ view, selectedId, acting, actionError, act }: Acti
             </div>
             <Button
               variant="primary"
-              size="sm"
               disabled={pickedIndex === null || acting}
+              isLoading={acting}
               onClick={() => pickedIndex !== null && act({ type: 'discard', index: pickedIndex })}
             >
               {pickedIndex === null ? `Pick the ${W.edict} to discard` : 'Discard it'}
             </Button>
           </>
+        ) : (
+          <>
+            <p className={waiting}>
+              {regent} drew 3 {W.edicts} and is throwing one away...
+            </p>
+            <p className="text-xs text-avalon-silver/50">{SILENCE}</p>
+          </>
         );
-      } else {
-        title = `${regent} drew 3 ${W.edicts} and is throwing one away`;
-        body = <p className="text-xs text-avalon-text-muted">{SILENCE}</p>;
-      }
       break;
     }
 
     case 'steward_enact': {
-      if (iAmSteward && view.hand) {
-        myMove = true;
-        title = `Pass one ${W.edict}`;
-        body = (
+      body =
+        iAmSteward && view.hand ? (
           <>
-            <p className="text-sm text-avalon-text-secondary">
+            <p className={hint}>
               {view.veto_refused
                 ? `${regent} refused the ${W.veto}. You must pass one of these.`
-                : 'The other one is thrown away, face down.'}
+                : `Pass one ${W.edict}: the other one is thrown away, face down.`}
             </p>
-            <div className="flex gap-2">
+            <div className="flex justify-center gap-2">
               {view.hand.map((edict, i) => (
                 <EdictCard
                   key={i}
@@ -161,92 +191,105 @@ export function ActionPanel({ view, selectedId, acting, actionError, act }: Acti
                 />
               ))}
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap justify-center gap-2">
               <Button
                 variant="primary"
-                size="sm"
                 disabled={pickedIndex === null || acting}
+                isLoading={acting}
                 onClick={() => pickedIndex !== null && act({ type: 'enact', index: pickedIndex })}
               >
                 {pickedIndex === null ? `Pick the ${W.edict} to pass` : 'Pass it'}
               </Button>
               {view.can_ask_veto && (
-                <Button variant="secondary" size="sm" disabled={acting} onClick={() => act({ type: 'ask_veto' })}>
+                <Button variant="secondary" disabled={acting} onClick={() => act({ type: 'ask_veto' })}>
                   Ask for {a(W.veto)}
                 </Button>
               )}
             </div>
           </>
+        ) : (
+          <>
+            <p className={waiting}>
+              {steward} holds 2 {W.edicts} and is passing one...
+            </p>
+            <p className="text-xs text-avalon-silver/50">{SILENCE}</p>
+          </>
         );
-      } else {
-        title = `${steward} holds 2 ${W.edicts} and is passing one`;
-        body = <p className="text-xs text-avalon-text-muted">{SILENCE}</p>;
-      }
       break;
     }
 
     case 'veto': {
-      if (iAmRegent) {
-        myMove = true;
-        title = `${steward} asks for ${a(W.veto)} on both ${W.edicts}`;
-        body = (
-          <>
-            <p className="text-sm text-avalon-text-secondary">
-              Accept, and both are thrown away: nothing passes and {W.unrest} grows by one. Refuse, and {steward} must
-              pass one.
-            </p>
-            {view.hand && (
-              <div className="flex gap-2">
-                {view.hand.map((edict, i) => (
-                  <EdictCard key={i} edict={edict} />
-                ))}
-              </div>
-            )}
-            <div className="flex gap-2">
-              <Button variant="primary" size="sm" disabled={acting} onClick={() => act({ type: 'answer_veto', accept: true })}>
-                Accept the {W.veto}
-              </Button>
-              <Button variant="secondary" size="sm" disabled={acting} onClick={() => act({ type: 'answer_veto', accept: false })}>
-                Refuse
-              </Button>
+      body = iAmRegent ? (
+        <>
+          <p className={hint}>
+            {steward} asks for {a(W.veto)} on both {W.edicts}. Accept, and both are thrown away: nothing passes and{' '}
+            {W.unrest} grows by one. Refuse, and {steward} must pass one.
+          </p>
+          {view.hand && (
+            <div className="flex justify-center gap-2">
+              {view.hand.map((edict, i) => (
+                <EdictCard key={i} edict={edict} />
+              ))}
             </div>
-          </>
-        );
-      } else {
-        title = iAmSteward
-          ? `You asked for ${a(W.veto)}. ${regent} is deciding`
-          : `${steward} asked for ${a(W.veto)}. ${regent} is deciding`;
-      }
+          )}
+          <div className="flex justify-center gap-4">
+            <Button
+              variant="primary"
+              disabled={acting}
+              onClick={() => act({ type: 'answer_veto', accept: true })}
+              className="min-w-[120px]"
+            >
+              Accept the {W.veto}
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={acting}
+              onClick={() => act({ type: 'answer_veto', accept: false })}
+              className="min-w-[120px]"
+            >
+              Refuse
+            </Button>
+          </div>
+        </>
+      ) : (
+        <p className={waiting}>
+          {iAmSteward ? 'You' : steward} asked for {a(W.veto)}. {regent} is deciding...
+        </p>
+      );
       break;
     }
 
     case 'power': {
       const power = view.power;
       if (!power) {
-        title = 'Waiting';
+        body = <p className={waiting}>Waiting...</p>;
         break;
       }
       const text = POWER_TEXT[power];
       if (!iAmRegent) {
-        title = `${regent} is using ${text.name}`;
-        body = <p className="text-sm text-avalon-text-secondary">{text.rule}</p>;
+        body = (
+          <>
+            <p className={waiting}>
+              {regent} is using {text.name}...
+            </p>
+            <p className={hint}>{text.rule}</p>
+          </>
+        );
         break;
       }
 
-      myMove = true;
-      title = `Your power: ${text.name}`;
       if (power === 'foresight') {
         body = (
           <>
-            <p className="text-sm text-avalon-text-secondary">
-              The next 3 {W.edicts} of the deck, from the top. Only you see them.
+            <p className={hint}>
+              Your power, {text.name}: the next 3 {W.edicts} of the deck, from the top. Only you see them.
             </p>
-            <div className="flex gap-2">
+            <div className="flex justify-center gap-2">
               {(view.foresight ?? []).map((edict, i) => (
                 <EdictCard key={i} edict={edict} />
               ))}
             </div>
-            <Button variant="primary" size="sm" disabled={acting} onClick={() => act({ type: 'use_power' })}>
+            <Button variant="primary" disabled={acting} isLoading={acting} onClick={() => act({ type: 'use_power' })}>
               Done
             </Button>
           </>
@@ -255,14 +298,16 @@ export function ActionPanel({ view, selectedId, acting, actionError, act }: Acti
         const verb = cap(NAMES.powers[power].act);
         body = (
           <>
-            <p className="text-sm text-avalon-text-secondary">{text.rule}</p>
+            <p className={hint}>
+              Your power, {text.name}: pick a player at the table. {text.rule}
+            </p>
             <Button
               variant={power === 'execution' ? 'danger' : 'primary'}
-              size="sm"
               disabled={!selectedId || acting}
+              isLoading={acting}
               onClick={() => selectedId && act({ type: 'use_power', targetId: selectedId })}
             >
-              {selectedName ? `${verb} ${selectedName}` : 'Pick a player below'}
+              {selectedName ? `${verb} ${selectedName}` : 'Pick a player'}
             </Button>
           </>
         );
@@ -271,28 +316,23 @@ export function ActionPanel({ view, selectedId, acting, actionError, act }: Acti
     }
 
     default:
-      title = 'The game is over';
+      body = <p className={hint}>The game is over.</p>;
   }
 
   return (
-    <div
-      className={`card space-y-3 p-4 ${myMove ? 'border-avalon-gold shadow-[0_0_0_1px_rgba(245,158,11,0.4)]' : ''}`}
-    >
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="font-display text-base font-bold text-avalon-text">{title}</h2>
-        <span className="flex-shrink-0 text-xs text-avalon-text-muted">Round {view.round}</span>
-      </div>
-      {body}
-      {actionError && <p className="text-sm text-evil-light">{actionError}</p>}
+    <div className="space-y-4">
+      <div className="flex flex-col items-center gap-3 text-center">{body}</div>
+
+      {actionError && <p className="text-center text-sm text-red-400">{actionError}</p>}
 
       {view.my_inquiries.length > 0 && (
-        <div className="border-t border-avalon-dark-border/60 pt-2">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-avalon-text-muted">
+        <div className="border-t border-avalon-silver/10 pt-3 text-center">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-avalon-silver/60">
             {W.inquiry} results (only you see this)
           </p>
           <ul className="mt-1 space-y-0.5 text-sm">
             {view.my_inquiries.map((inquiry) => (
-              <li key={inquiry.target_id}>
+              <li key={inquiry.target_id} className="text-avalon-silver/80">
                 {name(inquiry.target_id)}:{' '}
                 <span className={`font-bold ${inquiry.allegiance === 'loyal' ? 'text-good-light' : 'text-evil-light'}`}>
                   {ALLEGIANCE_NAME[inquiry.allegiance]}

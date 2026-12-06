@@ -2,64 +2,14 @@
 
 /**
  * PlayerSeats Component
- * Circular display of players around a table
+ * Avalon's players around the round table (RoundTable, shared with the other
+ * game): who leads, who is picked or proposed, who holds the Lady of the Lake,
+ * who has voted, and the votes when they are shown.
  * T042, T043: Updated for Phase 6 to show disconnect status
- * 012: Refactored indicator system - fill colors for team state, border colors for identity
- * Mobile: Scales down proportionally to fit smaller screens
  */
 
-import { useState, useEffect, useRef } from 'react';
+import { RoundTable, TableMessage, TableVoteResult, type TableSeat } from '@/components/table/RoundTable';
 import type { GamePlayer, CenterMessage, GamePhase, VoteRevealData, VoteInfo } from '@/types/game';
-
-// Base dimensions for the player circle layout
-const BASE_SIZE = 520; // Original fixed width/height in pixels
-
-/**
- * T003: Get fill color based on team selection state
- * Priority: selected/draft > proposed > default
- * Note: Disconnected state does NOT override fill - use border + grayscale instead
- */
-function getFillColor(
-  selected: boolean,
-  inDraftSelection: boolean,
-  isProposed: boolean
-): string {
-  if (selected || inDraftSelection) return 'bg-sky-700';
-  if (isProposed) return 'bg-emerald-700';
-  return 'bg-slate-700';
-}
-
-/**
- * T004: Get border color based on identity state
- * Priority: isMe > selected/draft > proposed > default
- * Note: Disconnected state shown via red nickname only (not border)
- */
-function getBorderColor(
-  isMe: boolean,
-  selected: boolean,
-  inDraftSelection: boolean,
-  isProposed: boolean
-): string {
-  if (isMe) return 'border-amber-400';
-  if (selected || inDraftSelection) return 'border-sky-400';
-  if (isProposed) return 'border-emerald-400';
-  return 'border-slate-400';
-}
-
-/**
- * Get text color for avatar initial
- */
-function getTextColor(
-  isMe: boolean,
-  selected: boolean,
-  inDraftSelection: boolean,
-  isProposed: boolean
-): string {
-  if (selected || inDraftSelection) return 'text-sky-100';
-  if (isProposed) return 'text-emerald-100';
-  if (isMe) return 'text-amber-200';
-  return 'text-slate-200';
-}
 
 /**
  * T003: Find a player's vote from the votes array
@@ -120,9 +70,6 @@ export function PlayerSeats({
   voteRevealActive = false,
   voteRevealData,
 }: PlayerSeatsProps) {
-  const angleStep = (2 * Math.PI) / players.length;
-  const radius = 210; // Distance from center - scales well for up to 10 players
-
   /**
    * Feature 008: Get dynamic center message based on game state
    * T006: getCenterMessage() skeleton
@@ -226,14 +173,6 @@ export function PlayerSeats({
     };
   };
 
-  const getPlayerPosition = (index: number) => {
-    // Start from top (subtract PI/2 to rotate)
-    const angle = angleStep * index - Math.PI / 2;
-    const x = Math.cos(angle) * radius + 260; // Center X
-    const y = Math.sin(angle) * radius + 260; // Center Y
-    return { x, y };
-  };
-
   const isSelected = (playerId: string) => selectedTeam.includes(playerId);
   const canSelect = selectable && selectedTeam.length < maxSelectable;
   const isDisabled = (playerId: string) => disabledPlayerIds.includes(playerId);
@@ -249,198 +188,50 @@ export function PlayerSeats({
   // T009: Get dynamic center message
   const centerMessage = getCenterMessage();
 
-  // Mobile responsive scaling - CSS-only approach using max-width and aspect-ratio
-  // This avoids JavaScript measurement issues and works on first render
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [containerWidth, setContainerWidth] = useState<number | null>(null);
+  const seats: TableSeat[] = players.map((player) => {
+    const isMe = player.id === currentPlayerId;
+    const selected = isSelected(player.id);
+    const disabled = isDisabled(player.id);
+    // Feature 007: the leader's own picks, or the draft the others watch
+    const inDraftSelection = isDraftSelected(player.id) ?? false;
+    const isProposed = player.is_on_team ?? false; // Officially proposed team
+    const vote = voteRevealActive ? findPlayerVote(player.id, voteRevealData?.votes)?.vote : undefined;
 
-  useEffect(() => {
-    const updateWidth = () => {
-      if (containerRef.current) {
-        setContainerWidth(containerRef.current.offsetWidth);
-      }
+    return {
+      id: player.id,
+      name: player.display_name,
+      isMe,
+      state: selected || inDraftSelection ? 'picked' : isProposed ? 'proposed' : 'idle',
+      leader: player.is_leader,
+      pulsing: inDraftSelection && selectable,
+      raised: selected,
+      faded: disabled,
+      clickable: selectable && !disabled && (selected || canSelect || !isMe),
+      // T042: Check connection status
+      disconnected: !player.is_connected,
+      hasVoted: player.has_voted,
+      vote: vote === 'approve' ? 'yes' : vote === 'reject' ? 'no' : undefined,
+      token: ladyHolderId === player.id ? { icon: '🌊', title: 'Lady of the Lake' } : undefined,
     };
-
-    // Initial measurement
-    updateWidth();
-
-    // Recalculate on resize
-    window.addEventListener('resize', updateWidth);
-    return () => window.removeEventListener('resize', updateWidth);
-  }, []);
-
-  // Calculate scale: container width / base size, capped at 1
-  // Before measurement, use CSS to constrain, after measurement use calculated scale
-  const scale = containerWidth ? Math.min(1, containerWidth / BASE_SIZE) : 1;
-  const actualSize = containerWidth ? Math.min(containerWidth, BASE_SIZE) : BASE_SIZE;
+  });
 
   return (
-    // Outer: constrains width, measures available space
-    <div ref={containerRef} className="w-full max-w-[520px] mx-auto">
-      {/* Responsive container: maintains aspect ratio, sized to fit */}
-      <div
-        className="relative w-full"
-        style={{
-          // Use aspect-ratio for height, or fallback to calculated height
-          aspectRatio: '1 / 1',
-          maxWidth: BASE_SIZE,
-        }}
-      >
-        {/* Scaled content layer */}
-        <div
-          className="absolute inset-0 origin-top-left"
-          style={{
-            width: BASE_SIZE,
-            height: BASE_SIZE,
-            transform: `scale(${scale})`,
-          }}
-        >
-      {/* Feature 008: Dynamic center messages */}
-      {/* Feature 013: Vote summary display when reveal is active */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-36 h-36 rounded-full bg-gradient-to-br from-amber-800 to-amber-950 border-4 border-amber-700 shadow-lg">
-        {voteRevealActive && voteRevealData ? (
-          // T008-T010: Vote summary display
-          <div className="flex flex-col items-center justify-center h-full text-center px-3 animate-vote-reveal">
-            {/* T009: Emoji based on approval status */}
-            <span className="text-4xl mb-1">
-              {voteRevealData.isApproved ? '✅' : '❌'}
-            </span>
-            {/* T010: Approve-reject count format */}
-            <span className="text-2xl font-bold text-amber-400">
-              {voteRevealData.approveCount}-{voteRevealData.rejectCount}
-            </span>
-          </div>
+    <RoundTable
+      seats={seats}
+      showVotes={voteRevealActive}
+      onSeatClick={onPlayerClick}
+      center={
+        // Feature 013: the vote summary while the votes are shown
+        voteRevealActive && voteRevealData ? (
+          <TableVoteResult
+            passed={voteRevealData.isApproved}
+            yes={voteRevealData.approveCount}
+            no={voteRevealData.rejectCount}
+          />
         ) : (
-          // Normal center message
-          <div className="flex flex-col items-center justify-center h-full text-center px-3">
-            <span className="text-xl font-bold text-amber-500 leading-tight">
-              {centerMessage.line1}
-            </span>
-            <span className="text-sm text-amber-400 leading-tight mt-1">
-              {centerMessage.line2}
-            </span>
-          </div>
-        )}
-      </div>
-
-      {/* Players */}
-      {players.map((player, index) => {
-        const { x, y } = getPlayerPosition(index);
-        const isMe = player.id === currentPlayerId;
-        const selected = isSelected(player.id);
-        const disabled = isDisabled(player.id);
-        const clickable = selectable && !disabled && (selected || canSelect || !isMe);
-        const hasLady = ladyHolderId === player.id;
-        // T042: Check connection status
-        const isDisconnected = !player.is_connected;
-
-        // Feature 007: Determine visual state (coerce to boolean for type safety)
-        const inDraftSelection = isDraftSelected(player.id) ?? false;
-        const isProposed = player.is_on_team ?? false; // Officially proposed team
-
-        return (
-          <div
-            key={player.id}
-            className="absolute -translate-x-1/2 -translate-y-1/2"
-            style={{ left: x, top: y }}
-          >
-            <button
-              onClick={() => clickable && onPlayerClick?.(player.id)}
-              disabled={!clickable}
-              className={`
-                relative flex flex-col items-center transition-all duration-200
-                ${clickable ? 'cursor-pointer hover:scale-110' : 'cursor-default'}
-                ${selected ? 'scale-110' : ''}
-                ${disabled ? 'opacity-50' : ''}
-              `}
-            >
-              {/* Avatar - 012: Refactored with fill/border color system */}
-              {/* Feature 013: Vote reveal inline display */}
-              {(() => {
-                // Pre-calculate vote for styling
-                const playerVote = voteRevealActive ? findPlayerVote(player.id, voteRevealData?.votes) : null;
-                const voteType = playerVote?.vote;
-
-                // Option B: Full background color for vote reveal
-                const getVoteRevealBg = () => {
-                  if (!voteRevealActive) return '';
-                  if (voteType === 'approve') return 'bg-emerald-600 border-emerald-400';
-                  if (voteType === 'reject') return 'bg-red-600 border-red-400';
-                  return 'bg-slate-600 border-slate-400'; // Missing vote
-                };
-
-                return (
-                  <div
-                    className={`
-                      w-20 h-20 rounded-full flex items-center justify-center text-2xl font-bold
-                      transition-all duration-300
-                      ${voteRevealActive ? getVoteRevealBg() : getFillColor(selected, inDraftSelection, isProposed)}
-                      ${voteRevealActive ? '' : getBorderColor(isMe, selected, inDraftSelection, isProposed)}
-                      ${!voteRevealActive ? getTextColor(isMe, selected, inDraftSelection, isProposed) : 'text-white'}
-                      ${player.is_leader ? 'ring-4 ring-amber-400 ring-offset-2 ring-offset-avalon-midnight' : ''}
-                      ${inDraftSelection && selectable ? 'animate-pulse shadow-lg shadow-sky-400/50' : ''}
-                    `}
-                    style={{ borderWidth: isMe ? '4px' : '3px' }}
-                  >
-                    {/* T004-T006: Show vote icon or initial */}
-                    {voteRevealActive ? (
-                      voteType ? (
-                        // Option B: White icon on colored background
-                        <span className="text-4xl font-bold text-white animate-vote-reveal">
-                          {voteType === 'approve' ? '✓' : '✗'}
-                        </span>
-                      ) : (
-                        // T006: Missing vote - show "?" in white
-                        <span className="text-4xl font-bold text-white/70 animate-vote-reveal">
-                          ?
-                        </span>
-                      )
-                    ) : (
-                      player.display_name.charAt(0).toUpperCase()
-                    )}
-                  </div>
-                );
-              })()}
-
-              {/* Crown for leader - T020: Keep at top center */}
-              {player.is_leader && (
-                <div className="absolute -top-4 left-1/2 -translate-x-1/2 text-2xl">
-                  👑
-                </div>
-              )}
-
-              {/* Lady of the Lake token - middle RIGHT, close to circle */}
-              {hasLady && (
-                <div className="absolute -right-3 top-1/2 -translate-y-1/2 text-xl" title="Lady of the Lake">
-                  🌊
-                </div>
-              )}
-
-              {/* Vote indicator - middle LEFT, close to circle */}
-              {player.has_voted && (
-                <div
-                  className="absolute -left-3 top-1/2 -translate-y-1/2 w-5 h-5 bg-yellow-500 rounded-full flex items-center justify-center text-xs text-black font-bold"
-                  title="Has voted"
-                >
-                  ✓
-                </div>
-              )}
-
-              {/* Name - T031: Simplified color logic */}
-              <span
-                className={`
-                  mt-3 text-base font-semibold whitespace-nowrap
-                  ${isDisconnected ? 'text-red-400' : isMe ? 'text-amber-300 font-bold' : 'text-slate-100'}
-                `}
-              >
-                {isMe ? 'You' : player.display_name}
-              </span>
-            </button>
-          </div>
-        );
-      })}
-        </div>
-      </div>
-    </div>
+          <TableMessage line1={centerMessage.line1} line2={centerMessage.line2} />
+        )
+      }
+    />
   );
 }

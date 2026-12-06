@@ -34,8 +34,8 @@ import { ActionPanel } from '@/components/usurper/ActionPanel';
 import { Credit } from '@/components/usurper/Credit';
 import { EdictTracks } from '@/components/usurper/EdictTracks';
 import { GameLog } from '@/components/usurper/GameLog';
-import { SeatList } from '@/components/usurper/SeatList';
 import { UsurperRules } from '@/components/usurper/UsurperRules';
+import { UsurperTable } from '@/components/usurper/UsurperTable';
 import { applyAction, createGame } from '@/lib/usurper/engine';
 import {
   GAME_NAME,
@@ -44,6 +44,7 @@ import {
   RULE_ERROR_TEXT,
   WIN_REASON_TEXT,
   describeKnowledge,
+  describePhase,
   describeRoles,
 } from '@/lib/usurper/text';
 import type { UsurperPhase, UsurperState, UsurperView } from '@/lib/usurper/types';
@@ -72,10 +73,15 @@ function render(element: ReactElement): string {
   return shownText(renderToStaticMarkup(element));
 }
 
-/** What changes with every move, as one player sees it: the controls and the seats */
+/** What changes with every move, as one player sees it: the header, the table and the controls */
 function moment(view: UsurperView, selectedId: string | null): string {
-  const selectable = view.phase === 'nomination' ? view.eligible_steward_ids : view.power_target_ids;
+  const selectableIds = view.phase === 'nomination' ? view.eligible_steward_ids : view.power_target_ids;
+  const table = (showVotes: boolean) =>
+    render(createElement(UsurperTable, { view, selectableIds, selectedId, onSelect: () => undefined, showVotes }));
+  const phase = describePhase(view);
   return [
+    phase.name,
+    phase.description,
     render(
       createElement(ActionPanel, {
         view,
@@ -85,9 +91,9 @@ function moment(view: UsurperView, selectedId: string | null): string {
         act: async () => true,
       })
     ),
-    render(
-      createElement(SeatList, { view, selectableIds: selectable, selectedId, onSelect: () => undefined })
-    ),
+    table(false),
+    // The same table while it shows the votes of the last election
+    table(true),
   ].join(' ');
 }
 
