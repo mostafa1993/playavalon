@@ -1,10 +1,17 @@
 # Avalon Online
 
-A real-time multiplayer web application for playing the social deduction game "Avalon" online.
+A real-time multiplayer web application for playing social deduction games with
+friends, face to face over video. It has two games:
+
+- [Avalon](#avalon): knights on quests, with traitors among them.
+- [Usurper](#usurper): a council that elects its leaders, with traitors among them.
+
+Both are for 5-10 players, and both are unofficial fan-made versions of
+published games: see [Credits](#credits).
 
 ## Tech Stack
 
-- **Frontend**: Next.js 14+ (App Router), React 18+, TypeScript 5.x, Tailwind CSS 3.x
+- **Frontend**: Next.js 15 (App Router), React 18, TypeScript 5.x, Tailwind CSS 3.x
 - **Backend**: Next.js API Routes, self-hosted Supabase (Postgres 17 + GoTrue Auth + Realtime)
 - **Hosting**: Self-hosted — Docker + Traefik on a GCP VM
 - **Testing**: Vitest (unit), Playwright (E2E)
@@ -88,38 +95,70 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 ```
 src/
 ├── app/                    # Next.js App Router pages
-│   ├── api/               # API routes
-│   ├── rooms/             # Room pages
-│   └── game/              # Game pages
+│   ├── api/               # API routes (games/ for Avalon, usurper/ for Usurper)
+│   ├── rooms/             # Rooms and their lobby, for both games
+│   ├── game/              # An Avalon game
+│   ├── usurper/           # A Usurper game
+│   └── rules/             # The rules of both games
 ├── components/
+│   ├── game/              # Avalon's screens
+│   ├── usurper/           # Usurper's screens
+│   ├── lobby/             # The lobby's setup cards
 │   └── ui/                # Reusable UI components
 ├── hooks/                 # Custom React hooks
 ├── lib/
 │   ├── supabase/         # Database clients and queries
-│   ├── domain/           # Business logic (pure functions)
+│   ├── domain/           # Avalon's rules (pure functions)
+│   ├── usurper/          # Usurper's rules, texts and names
 │   └── utils/            # Utility functions
-├── types/                 # TypeScript types
-└── styles/               # Global styles
+└── types/                 # TypeScript types
 
 tests/
 ├── unit/                  # Unit tests (Vitest)
-├── integration/          # Integration tests
 └── e2e/                  # End-to-end tests (Playwright)
 
-specs/                     # Feature specifications
-└── 001-avalon-mvp-lobby/ # MVP Lobby specification
+agents/                    # AI players and the AI reviewer (see agents/README.md)
 
 supabase/
 └── migrations/           # Database migrations
+
+deploy/                    # Scripts that run the production stack
 ```
 
-## Game Rules (MVP)
+## The games
 
-### Roles
-- **Good (Loyal Servants of Arthur)**: Work to complete quests
-- **Evil (Minions of Mordred)**: Sabotage the quests
+A room is for one game, chosen when the room is created. Everything around the
+game is the same for both:
 
-### Role Distribution
+1. A player creates a room for 5-10 players and shares its code.
+2. The others join with the code. AI players (bots) can fill the empty seats.
+3. The room's manager can change the setup in the lobby's "Edit setup" card, and
+   starts the game when the room is full.
+4. The players talk over the room's video call while they play.
+5. When the game ends, any player presses "Play again": one new room opens with
+   the same settings, every player still on the game-over screen is moved into
+   its lobby, and anyone who comes back later gets a "Join next game" button.
+
+The two sections below have the same parts: about the game, its rules, its
+setup, its AI players, what else comes with it, and where it is in the code.
+
+### Avalon
+
+**About.** A game of hidden roles for 5-10 players. Good (the Loyal Servants of
+Arthur) tries to complete quests; Evil (the Minions of Mordred) tries to make
+them fail without being found out. Based on *The Resistance: Avalon*, designed
+by Don Eskridge and published by Indie Boards & Cards.
+
+**Rules.** On the Rules page (`/rules`, the Avalon tab) and in the game's own
+rulebook window: the roles, the game modes, the flow of a game and a visual
+guide. In short:
+
+- Each round a leader proposes a team, everyone votes on it, and the team goes
+  on a quest, where each member secretly plays Success or Fail.
+- Good wins with three successful quests, unless Merlin is in the game: then
+  the Assassin gets one guess at who Merlin is, and wins it for Evil if right.
+- Evil wins with three failed quests, or when five teams in a row are rejected.
+
 | Players | Good | Evil |
 |---------|------|------|
 | 5 | 3 | 2 |
@@ -129,60 +168,112 @@ supabase/
 | 9 | 6 | 3 |
 | 10 | 6 | 4 |
 
-### MVP Flow
-1. Create a room (5-10 players)
-2. Share room code with friends
-3. Players join using the room code
-4. Room manager distributes roles when full
-5. Each player confirms their role
-6. Game starts (placeholder for full game)
-7. When the game ends, any player presses "Play again": one new room opens with the same settings, every player still on the game-over screen is moved into its lobby, and anyone who comes back later gets a "Join next game" button
+**Setup.** The manager chooses, when creating the room or later in the lobby:
 
-## The second game: Usurper
+- the number of players;
+- the special roles: Merlin (who brings the Assassin), Percival, Morgana,
+  Mordred, Oberon (standard or chaos), and from 7 players the Lunatic and the
+  Brute;
+- the Lady of the Lake;
+- what Merlin and Evil are shown: Merlin's decoy, split intel, Oberon split
+  intel, and the evil ring;
+- an intro round of talk before the first proposal;
+- the number of AI players.
 
-A room is for one of two games, chosen when it is created: Avalon, or Usurper.
-Usurper is a council game of elections and secret edicts for 5-10 players; its
-rules are on the Rules page (`/rules`, the Usurper tab) and in
-`src/components/usurper/UsurperRules.tsx`.
+When the room is full the manager deals the roles, each player confirms theirs,
+and the game starts.
 
-It is based on [Secret Hitler](https://www.secrethitler.com) by Mike Boxleiter,
-Tommy Maranges and Mac Schubert (© Goat, Wolf, & Cabbage), used under the
-[Creative Commons BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
-license. It is an unofficial fan-made version, not affiliated with or endorsed
-by its makers. What is changed: it is played online, the screens and the wording
-of the rules are new, and the names used here may differ from the original.
-That license asks for this credit, for no commercial use, and for the same
-license on anything built from the game (see [LICENSE](LICENSE)).
+**AI players.** Bots fill the empty seats (`agents/bot-supervisor/`). Each bot
+plays by rules, or, in `smart` mode, with a language model, listening to the
+call and speaking on its turns.
 
-- Rooms, accounts, seats, video and bots are shared with Avalon, and the lobby's
-  "Edit setup" card (players and bots) is the same in both games. A Usurper room
-  has no role setup, AI review, watching or stats: the manager starts the full
-  room and the roles are dealt.
-- Bots fill a Usurper room's empty seats as they do an Avalon room's (the Bots
-  number in the lobby and the create dialog; the bot supervisor seats them).
-  They play Usurper by rules, without a voice or a model, whatever their config's
-  `mode`: `agents/bot-supervisor/src/usurper/`.
+**Also.** AI Game Review (a reviewer joins the call, records the discussion and
+writes a report on the game: `agents/reviewer/`), watching a game without
+playing (`/watch/[gameId]`), and Game Stats with a hall of fame and questions to
+the reviewer (`/stats`).
+
+**In the code.**
+
+- The rules are pure functions in `src/lib/domain/` (`game-state-machine.ts`,
+  `team-selection.ts`, `vote-calculator.ts`, `quest-resolver.ts`,
+  `win-conditions.ts`, `visibility.ts`, ...).
+- The game is stored in its own tables (`games`, proposals, votes, quest
+  actions, ...), read and written through `src/lib/supabase/`.
+- Page: `src/app/game/[gameId]`. Screens: `src/components/game/`.
+- API: `/api/games/[gameId]` (the caller's view) and one route per move below
+  it (`propose`, `vote`, `quest`, `assassin-guess`, `lady-investigate`, ...).
+
+### Usurper
+
+**About.** A game of hidden roles for 5-10 players. Each round the table elects
+two of its players to office, and the two of them pass one law out of three that
+only they have seen. Most players are on one side; a hidden few are on the
+other, and one of the few wins the game by being elected late on. Based on
+[Secret Hitler](https://www.secrethitler.com) by Mike Boxleiter, Tommy Maranges
+and Mac Schubert.
+
+"Usurper" is the game's name in the code (`usurper` in folders, addresses and
+tables). The names players see, for the game and for every role, office, law
+and power, come from one file: see "Names" below.
+
+**Rules.** On the Rules page (`/rules`, the second tab) and in the game's own
+rules window (`src/components/usurper/UsurperRules.tsx`). They are the rules of
+the original game. In short, in the code's words:
+
+- Each round the Regent, who changes every round, names a Steward, and
+  everyone votes on the pair. Elected, the Regent draws three edicts, throws
+  one away and hands two to the Steward, who passes one.
+- Some Traitor edicts give the Regent a power: look into a player, name the
+  next Regent, see the next three edicts, or execute a player.
+- Loyalists win with five Loyal edicts, or by executing the Usurper.
+- Traitors win with six Traitor edicts, or when the Usurper is elected Steward
+  after the third Traitor edict.
+
+| Players | Loyalists | Traitors | Usurper |
+|---------|-----------|----------|---------|
+| 5 | 3 | 1 | 1 |
+| 6 | 4 | 1 | 1 |
+| 7 | 4 | 2 | 1 |
+| 8 | 5 | 2 | 1 |
+| 9 | 5 | 3 | 1 |
+| 10 | 6 | 3 | 1 |
+
+**Setup.** The manager chooses the number of players and the number of AI
+players, and nothing else: the roles follow from the number of players. When
+the room is full the manager starts the game and the roles are dealt.
+
+**AI players.** Bots fill the empty seats as in Avalon. In this game they play
+by rules only, without a voice or a language model, whatever their config's
+`mode` (`agents/bot-supervisor/src/usurper/`).
+
+**Also.** Not in this game yet: AI Game Review, watching and Game Stats.
+
+**Names.** The game's names (the game, the roles, the offices, the edicts, the
+powers) are written once, in `src/lib/usurper/names.yml`. Every screen, message
+and rule text is built from that file, so a name is changed there and nowhere
+else; `tests/unit/usurper/renamed.test.ts` fails when a screen writes one out
+by hand. Not from the file: the code's own names, the addresses
+(`/usurper/...`), the database and this README.
+
+The credit to the original game is shown under the rules and under the game's
+board. It is written once, in `src/components/usurper/Credit.tsx`, and is not
+built from `names.yml`: whatever the names are changed to, the credit stays.
+
+**In the code.**
+
 - The rules are pure functions in `src/lib/usurper/` (`engine.ts`), each
   player's view of the game in `view.ts`, and the sentences shown on screen in
-  `text.ts`. The whole game is one JSON value on its `usurper_games` row
-  (migration 034), read and written only by the server.
-- The game's names (the game, the roles, the offices, the edicts, the powers)
-  are written once, in `src/lib/usurper/names.yml`. Every screen, message and
-  rule text is built from that file, so a name is changed there and nowhere
-  else; `tests/unit/usurper/renamed.test.ts` fails when a screen writes one out
-  by hand. Not from the file: the code's own names, the addresses
-  (`/usurper/...`), the database and this README.
-- The credit above is shown under the rules and under the game's board. It is
-  written once, in `src/components/usurper/Credit.tsx`, and is not built from
-  `names.yml`: whatever the names are changed to, the credit stays.
+  `text.ts`.
+- The whole game is one JSON value on its `usurper_games` row (migration 034),
+  read and written only by the server.
+- Page: `src/app/usurper/[gameId]`. Screens: `src/components/usurper/`.
 - API: `GET /api/usurper/[gameId]` (the caller's view),
   `POST /api/usurper/[gameId]/action` (a move), and
   `POST /api/usurper/[gameId]/play-again`.
-- To try it alone on localhost: create a Usurper room, run
+- To try it alone on localhost: create a room for this game, run
   `npx tsx scripts/usurper-fake-players.ts <ROOM_CODE>` to fill the other seats
   with stand-ins that play their own moves, then press Start Game. Or run the
-  bot supervisor (`cd agents/bot-supervisor && AGENTS_ENV_FILE=../../.env.local
-  npx tsx src/supervisor/index.ts`) and give the room bots.
+  bot supervisor (`npm run bots`) and give the room bots.
 
 ## Development
 
@@ -213,16 +304,19 @@ endorsed by their makers.
 
 - **Avalon** is based on *The Resistance: Avalon*, designed by Don Eskridge and
   published by Indie Boards & Cards, who own the game and its name.
-- **The second game** is based on [Secret Hitler](https://www.secrethitler.com)
-  by Mike Boxleiter, Tommy Maranges and Mac Schubert (© Goat, Wolf, & Cabbage),
-  used under the
+- **Usurper** is based on [Secret Hitler](https://www.secrethitler.com) by Mike
+  Boxleiter, Tommy Maranges and Mac Schubert (© Goat, Wolf, & Cabbage), used
+  under the
   [Creative Commons BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
-  license. What is changed is said in "The second game" above.
+  license. What is changed: it is played online, the screens and the wording of
+  the rules are new, and the names used here may differ from the original. That
+  license asks for this credit, for no commercial use, and for the same license
+  on anything built from the game (see [LICENSE](LICENSE)).
 
 ## License
 
 The work by mostafa1993 is under the MIT License. The original code by Ehsan
 Sabaghian (from github.com/ehsanbiostat/avalon_2) stays all rights reserved
-unless Ehsan agrees otherwise. The second game's rules and wording are under
+unless Ehsan agrees otherwise. Usurper's rules and wording are under
 CC BY-NC-SA 4.0, the license of the game it is based on. See [LICENSE](LICENSE)
 for the details and for third-party files.
