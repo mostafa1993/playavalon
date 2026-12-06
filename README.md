@@ -206,6 +206,19 @@ This project uses:
 - Prettier for formatting
 - Tailwind CSS for styling
 
+## Credits
+
+Both games here are unofficial fan-made versions, not affiliated with or
+endorsed by their makers.
+
+- **Avalon** is based on *The Resistance: Avalon*, designed by Don Eskridge and
+  published by Indie Boards & Cards, who own the game and its name.
+- **The second game** is based on [Secret Hitler](https://www.secrethitler.com)
+  by Mike Boxleiter, Tommy Maranges and Mac Schubert (© Goat, Wolf, & Cabbage),
+  used under the
+  [Creative Commons BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+  license. What is changed is said in "The second game" above.
+
 ## License
 
 The work by mostafa1993 is under the MIT License. The original code by Ehsan
