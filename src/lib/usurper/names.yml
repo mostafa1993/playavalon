@@ -5,77 +5,77 @@
 # what the code calls each thing. Leave them as they are, and change only the
 # words on the right.
 #
-# Write each name the way it reads in the middle of a sentence: "Regent" with a
-# capital because it is a title, "edict" without one. The game adds the capital
-# at the start of a sentence, and "a" or "an", by itself.
+# Write each name the way it reads in the middle of a sentence: "President" with
+# a capital because it is a title, "policy" without one. The game adds the
+# capital at the start of a sentence, and "a" or "an", by itself.
 #
 # `npm run dev` shows a change at once. A deployed site needs a new build.
 # A name that is missing or misspelled on the left stops the page with a
 # message that says which one.
 
 game:
-  name: Usurper
-  tagline: An empty throne, a divided council
+  name: Secret Hitler
+  tagline: Liberals against Fascists in pre-war Germany
   # Opens the rules page: a sentence or two that set the scene.
-  story: The throne stands empty and a council rules in its place.
+  story: It is 1932 in Germany. The Liberals must hold the government together, while the Fascists work in secret to bring their leader to power.
 
-# The players as a group: "the council elected ...", "The council" above the seats.
-table: council
+# The players as a group: "the parliament elected ...", "The parliament" above the seats.
+table: parliament
 
 roles:
-  # Most of the players. `many` is also the name of their team: "Loyalists win".
+  # Most of the players. `many` is also the name of their team: "Liberals win".
   loyalist:
-    one: Loyalist
-    many: Loyalists
+    one: Liberal
+    many: Liberals
   # The hidden few. `many` is also the name of their team.
   traitor:
-    one: Traitor
-    many: Traitors
-  # The one of the few who wins the game by being elected Steward late on.
-  usurper: Usurper
+    one: Fascist
+    many: Fascists
+  # The one of the few who wins the game by being elected Chancellor late on.
+  usurper: Hitler
 
 offices:
-  # Moves one seat each round, names a Steward, draws three edicts.
-  regent: Regent
-  # Named by the Regent and voted on by everyone; passes one of two edicts.
-  steward: Steward
+  # Moves one seat each round, nominates a Chancellor, draws three policies.
+  regent: President
+  # Nominated by the President and voted on by everyone; enacts one of two policies.
+  steward: Chancellor
 
-# What the Regent and the Steward pass.
+# What the President and the Chancellor enact.
 edict:
-  one: edict
-  many: edicts
-  # The two kinds. Each is put in front of the word above: "a Loyal edict".
-  loyal: Loyal
-  traitor: Traitor
+  one: policy
+  many: policies
+  # The two kinds. Each is put in front of the word above: "a Liberal policy".
+  loyal: Liberal
+  traitor: Fascist
 
-# The count of governments that failed in a row: "unrest grows by one".
-unrest: unrest
+# The count of governments that failed in a row: "the election tracker grows by one".
+unrest: election tracker
 
 votes:
-  aye: Aye
-  nay: Nay
+  aye: Ja!
+  nay: Nein!
 
-# The Regent and the Steward throwing both edicts away: "ask for a veto".
+# The President and the Chancellor throwing both policies away: "ask for a veto".
 veto: veto
 
-# What some Traitor edicts let the Regent do.
+# What some Fascist policies let the President do.
 #   name: the power itself
-#   act:  the button, in front of a player's name: "look into Ali"
-#   did:  the history and the rules: "Bo looked into Ali", "Ali was executed"
+#   act:  the button, in front of a player's name: "investigate Ali"
+#   did:  the history and the rules: "Bo investigated Ali", "Ali was executed"
 powers:
-  # Learn which side a player is on.
+  # Learn which party a player belongs to.
   inquiry:
-    name: Inquiry
-    act: look into
-    did: looked into
-  # Name the next Regent.
+    name: Investigate Loyalty
+    act: investigate
+    did: investigated
+  # Choose the next presidential candidate.
   appointment:
-    name: Appointment
-    act: appoint
-    did: appointed
-  # See the next three edicts.
+    name: Special Election
+    act: call a special election for
+    did: called a special election for
+  # See the next three policies.
   foresight:
-    name: Foresight
+    name: Policy Peek
   # Put a player out of the game.
   execution:
     name: Execution
