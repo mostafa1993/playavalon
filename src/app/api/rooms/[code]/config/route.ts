@@ -1,8 +1,9 @@
 /**
  * API Route: POST /api/rooms/[code]/config
- * Manager edits the room setup (role configuration, player count, intro round,
- * bot count) while the room is still in the lobby (status === 'waiting'),
- * before roles are distributed. Re-validates the full config against the
+ * The manager edits the room setup while the room is still in the lobby
+ * (status === 'waiting'): the player count and the bot count, and in an Avalon
+ * room the role configuration and the intro round too (a Usurper room's roles
+ * follow from its player count). Re-validates the full setup against the
  * effective player count. More bots: the bot supervisor seats them. Fewer: the
  * newest bots lose their seats here, and their processes stop on their own.
  */
@@ -14,7 +15,7 @@ import { validateRoomCode } from '@/lib/domain/validation';
 import { validateRoleConfig } from '@/lib/domain/role-config';
 import { MIN_PLAYERS, MAX_PLAYERS } from '@/lib/utils/constants';
 import { errors, handleError } from '@/lib/utils/errors';
-import { isValidRoleConfig, pickRoleConfig } from '@/types/role-config';
+import { isValidRoleConfig, pickRoleConfig, type RoleConfig } from '@/types/role-config';
 
 interface RouteParams {
   params: Promise<{ code: string }>;
@@ -52,18 +53,25 @@ export async function POST(request: Request, { params }: RouteParams) {
 
     if (room.manager_id !== user.id) return errors.notRoomManager();
 
-    // Config is editable only before roles are distributed.
-    if (room.status !== 'waiting') return errors.rolesAlreadyDistributed();
-
-    // Resolve the effective values: a field that's omitted keeps the current one.
-    // Both are validated together so a change to either stays internally consistent
-    // (e.g. lowering player count can't leave a now-invalid role config behind).
-    if (body.role_config !== undefined && !isValidRoleConfig(body.role_config)) {
-      return errors.invalidRequest(
-        'role_config must be a role setup with merlin set to true or false'
-      );
+    // The setup is editable only while the room waits: before Avalon's roles
+    // are dealt, before a Usurper game starts.
+    if (room.status !== 'waiting') {
+      return room.game_type === 'avalon' ? errors.rolesAlreadyDistributed() : errors.alreadyStarted();
     }
-    const newConfig = body.role_config !== undefined ? pickRoleConfig(body.role_config) : room.role_config;
+
+    // Avalon's role setup: a field that's omitted keeps the current one. It is
+    // validated together with the player count so a change to either stays
+    // internally consistent (e.g. lowering player count can't leave a
+    // now-invalid role config behind).
+    let newConfig: RoleConfig | null = null;
+    if (room.game_type === 'avalon') {
+      if (body.role_config !== undefined && !isValidRoleConfig(body.role_config)) {
+        return errors.invalidRequest(
+          'role_config must be a role setup with merlin set to true or false'
+        );
+      }
+      newConfig = body.role_config !== undefined ? pickRoleConfig(body.role_config) : room.role_config;
+    }
 
     // Who sits in the room now; the newest bots are the first to leave.
     const seats = await getRoomMembers(supabase, room.id);
@@ -101,11 +109,6 @@ export async function POST(request: Request, { params }: RouteParams) {
       newExpected = n;
     }
 
-    const newIntro =
-      body.intro_phase_enabled !== undefined
-        ? body.intro_phase_enabled === true
-        : room.intro_phase_enabled;
-
     // Bots fill empty seats: at least one seat stays for a person, and every
     // bot needs a seat beside the people already here.
     if (newAgents >= newExpected) {
@@ -117,26 +120,31 @@ export async function POST(request: Request, { params }: RouteParams) {
       );
     }
 
-    // Re-validate the role config against the effective player count.
-    const configValidation = validateRoleConfig(newConfig, newExpected);
-    if (!configValidation.valid) {
-      return NextResponse.json(
-        { error: { code: 'INVALID_ROLE_CONFIG', message: configValidation.errors.join('; ') } },
-        { status: 400 }
-      );
+    let avalonSetup: { role_config: RoleConfig; lady_of_lake_enabled: boolean; intro_phase_enabled: boolean } | null = null;
+    if (newConfig) {
+      // Re-validate the role config against the effective player count.
+      const configValidation = validateRoleConfig(newConfig, newExpected);
+      if (!configValidation.valid) {
+        return NextResponse.json(
+          { error: { code: 'INVALID_ROLE_CONFIG', message: configValidation.errors.join('; ') } },
+          { status: 400 }
+        );
+      }
+      avalonSetup = {
+        role_config: newConfig,
+        lady_of_lake_enabled: newConfig.ladyOfLake || false,
+        intro_phase_enabled:
+          body.intro_phase_enabled !== undefined
+            ? body.intro_phase_enabled === true
+            : room.intro_phase_enabled,
+      };
     }
 
-    // Only while the room still waits: a save racing role distribution must not
-    // change the setup (Merlin in or out) after the roles were dealt.
+    // Only while the room still waits: a save racing role distribution (or a
+    // Usurper game's start) must not change the setup after the roles were dealt.
     const { data: updated, error: updateErr } = await supabase
       .from('rooms')
-      .update({
-        role_config: newConfig,
-        expected_players: newExpected,
-        lady_of_lake_enabled: newConfig.ladyOfLake || false,
-        intro_phase_enabled: newIntro,
-        agent_count: newAgents,
-      })
+      .update({ ...avalonSetup, expected_players: newExpected, agent_count: newAgents })
       .eq('id', room.id)
       .eq('status', 'waiting')
       .select('id');
@@ -156,9 +164,11 @@ export async function POST(request: Request, { params }: RouteParams) {
     return NextResponse.json({
       data: {
         expected_players: newExpected,
-        role_config: pickRoleConfig(newConfig),
-        intro_phase_enabled: newIntro,
         agent_count: newAgents,
+        ...(avalonSetup && {
+          role_config: pickRoleConfig(avalonSetup.role_config),
+          intro_phase_enabled: avalonSetup.intro_phase_enabled,
+        }),
       },
     });
   } catch (error) {

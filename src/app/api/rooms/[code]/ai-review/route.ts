@@ -51,6 +51,11 @@ export async function POST(request: Request, { params }: RouteParams) {
     const room = await findRoomByCode(supabase, code);
     if (!room) return errors.roomNotFound();
 
+    // Avalon's step: a room for another game has no roles to deal or setup to edit
+    if (room.game_type !== 'avalon') {
+      return errors.wrongGame();
+    }
+
     if (room.manager_id !== user.id) return errors.notRoomManager();
 
     if (room.status !== 'waiting') return errors.rolesAlreadyDistributed();

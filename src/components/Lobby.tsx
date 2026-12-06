@@ -9,6 +9,11 @@ import { LadyOfLakeBadge } from './LadyOfLakeBadge';
 import { RulebookModal } from './rulebook/RulebookModal';
 import { AIReviewToggle } from './lobby/AIReviewToggle';
 import { RoomConfigEditor, type RoomConfigUpdate } from './lobby/RoomConfigEditor';
+import { UsurperSetupEditor, type UsurperSetupUpdate } from './lobby/UsurperSetupEditor';
+import { Modal } from './ui/Modal';
+import { UsurperRules } from './usurper/UsurperRules';
+import { W } from '@/lib/usurper/names';
+import { GAME_NAME, describeRoles } from '@/lib/usurper/text';
 import type { RoomDetails } from '@/types/room';
 
 interface LobbyProps {
@@ -23,8 +28,8 @@ interface LobbyProps {
   // Feature 022
   onToggleAIReview?: (enabled: boolean, mode?: 'blind' | 'god') => Promise<void>;
   isTogglingAIReview?: boolean;
-  // Edit room setup (role config + player count) before distribution
-  onUpdateConfig?: (update: RoomConfigUpdate) => Promise<void>;
+  // Edit the room's setup while it waits: players and bots, and in Avalon the roles
+  onUpdateConfig?: (update: RoomConfigUpdate | UsurperSetupUpdate) => Promise<void>;
   isUpdatingConfig?: boolean;
   updateConfigError?: string | null;
 }
@@ -91,9 +96,15 @@ export function Lobby({
 
   const isManager = room.current_player.is_manager;
   const isFull = room.players.length >= room.room.expected_players;
-  const canDistribute = isManager && isFull && room.room.status === 'waiting';
+  // Usurper has no role distribution step: the manager starts the full room
+  const isUsurper = room.room.game_type === 'usurper';
+  const canDistribute = !isUsurper && isManager && isFull && room.room.status === 'waiting';
   const allConfirmed = room.confirmations?.confirmed === room.confirmations?.total;
-  const canStart = isManager && room.room.status === 'roles_distributed' && allConfirmed;
+  const canStart = isUsurper
+    ? isManager && isFull && room.room.status === 'waiting'
+    : isManager && room.room.status === 'roles_distributed' && allConfirmed;
+  const botsSeated = room.players.filter((p) => p.is_bot).length;
+  const peopleSeated = room.players.length - botsSeated;
   const aiReviewEnabled = !!room.ai_review?.enabled;
   const aiReviewMode = room.ai_review?.mode ?? 'blind';
 
@@ -114,6 +125,9 @@ export function Lobby({
     <div className="space-y-4">
       {/* Room Header — compact */}
       <div className="text-center space-y-2">
+        <p className="font-display text-sm font-bold uppercase tracking-widest text-avalon-text-secondary">
+          {isUsurper ? GAME_NAME : 'Avalon'}
+        </p>
         <div className="flex items-center justify-center gap-2">
           <p className="text-avalon-silver text-xs font-semibold uppercase tracking-wider">
             Room Code
@@ -191,14 +205,29 @@ export function Lobby({
           players={room.players}
           currentUserId={room.current_player.id}
           expectedPlayers={room.room.expected_players}
+          {...(isUsurper ? { title: `The ${W.table}`, emptySeatLabel: 'Waiting for a player...' } : {})}
         />
       </div>
 
       {/* T034: Roles In Play Section */}
-      <RolesInPlay
-        rolesInPlay={rolesInPlay}
-        roleConfig={room.room.role_config}
-      />
+      {room.room.game_type === 'avalon' ? (
+        <RolesInPlay
+          rolesInPlay={rolesInPlay}
+          roleConfig={room.room.role_config}
+        />
+      ) : (
+        <div className="card py-3 px-4">
+          <h3 className="font-display text-avalon-gold text-sm font-bold uppercase tracking-wider">
+            Roles in play
+          </h3>
+          <p className="mt-1 text-sm font-semibold text-avalon-text">
+            {describeRoles(room.room.expected_players)}
+          </p>
+          <p className="mt-1 text-xs text-avalon-silver/80">
+            Dealt in secret when the game starts.
+          </p>
+        </div>
+      )}
 
       {/* Lady of the Lake indicator (after distribution) */}
       {room.lady_of_lake_holder && room.room.status !== 'waiting' && (
@@ -316,23 +345,36 @@ export function Lobby({
         </div>
       )}
 
-      {/* Edit room setup — manager-only, waiting phase only (before distribution) */}
+      {/* Edit room setup — manager-only, waiting phase only (before distribution).
+          Both games share the card, the players and the bots; Avalon adds its roles. */}
       {isManager && room.room.status === 'waiting' && onUpdateConfig && (
-        <RoomConfigEditor
-          expectedPlayers={room.room.expected_players}
-          roleConfig={room.room.role_config}
-          introPhaseEnabled={room.room.intro_phase_enabled}
-          agentCount={room.room.agent_count}
-          peopleSeated={room.players.filter((p) => !p.is_bot).length}
-          botsSeated={room.players.filter((p) => p.is_bot).length}
-          isSaving={isUpdatingConfig}
-          error={updateConfigError}
-          onSave={onUpdateConfig}
-        />
+        room.room.game_type === 'avalon' ? (
+          <RoomConfigEditor
+            expectedPlayers={room.room.expected_players}
+            roleConfig={room.room.role_config}
+            introPhaseEnabled={room.room.intro_phase_enabled}
+            agentCount={room.room.agent_count}
+            peopleSeated={peopleSeated}
+            botsSeated={botsSeated}
+            isSaving={isUpdatingConfig}
+            error={updateConfigError}
+            onSave={onUpdateConfig}
+          />
+        ) : (
+          <UsurperSetupEditor
+            expectedPlayers={room.room.expected_players}
+            agentCount={room.room.agent_count}
+            peopleSeated={peopleSeated}
+            botsSeated={botsSeated}
+            isSaving={isUpdatingConfig}
+            error={updateConfigError}
+            onSave={onUpdateConfig}
+          />
+        )
       )}
 
       {/* Feature 022: AI Game Reviewer — manager-only toggle, waiting phase only */}
-      {isManager && room.room.status === 'waiting' && onToggleAIReview && (
+      {isManager && !isUsurper && room.room.status === 'waiting' && onToggleAIReview && (
         <AIReviewToggle
           enabled={aiReviewEnabled}
           mode={aiReviewMode}
@@ -392,7 +434,19 @@ export function Lobby({
       </div>
 
       {/* Rulebook Modal */}
-      <RulebookModal isOpen={showRulebook} onClose={() => setShowRulebook(false)} />
+      {isUsurper ? (
+        <Modal
+          isOpen={showRulebook}
+          onClose={() => setShowRulebook(false)}
+          title={`${GAME_NAME}: the rules`}
+          size="lg"
+          scrollable
+        >
+          <UsurperRules />
+        </Modal>
+      ) : (
+        <RulebookModal isOpen={showRulebook} onClose={() => setShowRulebook(false)} />
+      )}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { NextResponse } from 'next/server';
 import { getCurrentUser, createServiceClient } from '@/lib/supabase/server';
 import { findRoomByCode, isPlayerInRoom } from '@/lib/supabase/rooms';
 import { getGameByRoomId } from '@/lib/supabase/games';
+import { getUsurperGameByRoomId } from '@/lib/supabase/usurper-games';
 import { validateRoomCode } from '@/lib/domain/validation';
 import { errors, handleError } from '@/lib/utils/errors';
 
@@ -50,6 +51,18 @@ export async function GET(request: Request, { params }: RouteParams) {
       return errors.notRoomMember();
     }
 
+    if (room.game_type === 'usurper') {
+      const game = await getUsurperGameByRoomId(supabase, room.id);
+      return NextResponse.json({
+        data: {
+          game_type: 'usurper',
+          has_game: game !== null,
+          game_id: game?.id ?? null,
+          phase: game?.state.phase ?? null,
+        },
+      });
+    }
+
     // Get game for room (handle case where games table might not exist yet)
     try {
       const game = await getGameByRoomId(supabase, room.id);
@@ -57,6 +70,7 @@ export async function GET(request: Request, { params }: RouteParams) {
       if (!game) {
         return NextResponse.json({
           data: {
+            game_type: 'avalon',
             has_game: false,
             game_id: null,
             phase: null,
@@ -66,6 +80,7 @@ export async function GET(request: Request, { params }: RouteParams) {
 
       return NextResponse.json({
         data: {
+          game_type: 'avalon',
           has_game: true,
           game_id: game.id,
           phase: game.phase,
@@ -77,6 +92,7 @@ export async function GET(request: Request, { params }: RouteParams) {
       // If games table doesn't exist or query fails, return no game
       return NextResponse.json({
         data: {
+          game_type: 'avalon',
           has_game: false,
           game_id: null,
           phase: null,

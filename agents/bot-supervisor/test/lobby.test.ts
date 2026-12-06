@@ -231,10 +231,35 @@ test('the game begins while the bot waits for quiet: it says nothing', async () 
   assert.ok(w.told.some((m) => m.type === 'floor-release'), 'the floor given back');
 });
 
-test("a lobby that won't go quiet: the answer goes rather than over people", async () => {
+test("others talking don't hold the answer back: the caller's own microphone tells when they have finished", async () => {
+  const w = world(['جواب'], { timing: { quietMs: 200, doneMs: 200, settleMaxMs: 5_000 } });
+  w.bot.onTalking('Mina');
+  const talking = setInterval(() => w.bot.onTalking('Mina'), 10);
+  w.hear('Reza', 'پریسا، خوبی؟');
+  await until(() => w.requests.length === 1, 1_000);
+  clearInterval(talking);
+  assert.equal(w.requests.length, 1, 'written while Mina talks, long before the 5 s a caller is waited for');
+  w.bot.stop();
+});
+
+test("a lobby that won't go quiet: after a short wait the bot answers its caller over the chatter", async () => {
   const w = world(['جواب'], { timing: { quietMs: 200, doneMs: 200 } });
   w.bot.onTalking('Mina');
   const talking = setInterval(() => w.bot.onTalking('Mina'), 10);
+  w.hear('Reza', 'پریسا، خوبی؟');
+  await until(() => w.told.some((m) => m.type === 'floor-request'));
+  await sleep(100);
+  assert.deepEqual(w.said, [], 'it waits for a quiet moment first');
+  await until(() => w.said.length === 1, 3_000);
+  clearInterval(talking);
+  assert.deepEqual(w.said, ['جواب']);
+  assert.ok(w.told.some((m) => m.type === 'floor-release'), 'the floor given back');
+});
+
+test('a caller who keeps talking: the answer goes rather than over them', async () => {
+  const w = world(['جواب'], { timing: { quietMs: 200, doneMs: 200 } });
+  w.bot.onTalking('Reza');
+  const talking = setInterval(() => w.bot.onTalking('Reza'), 10);
   w.hear('Reza', 'پریسا، خوبی؟');
   await until(() => w.told.some((m) => m.type === 'floor-release'), 3_000);
   clearInterval(talking);

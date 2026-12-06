@@ -1,7 +1,9 @@
 /**
  * Unit tests for POST /api/rooms/[code]/config, with the database calls
  * stubbed: the manager changes the bot count in the lobby; fewer bots send the
- * newest ones away, and bots only ever fill seats people haven't taken.
+ * newest ones away, and bots only ever fill seats people haven't taken. The
+ * players and the bots are edited the same way in both games; only Avalon has
+ * a role setup beside them.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -55,10 +57,23 @@ const room = (expected_players: number, agent_count: number) =>
   ({
     id: 'room-1',
     code: CODE,
+    game_type: 'avalon',
     status: 'waiting',
     manager_id: 'm',
     expected_players,
     role_config: { merlin: true },
+    intro_phase_enabled: false,
+    agent_count,
+  }) as unknown as Room;
+const usurperRoom = (expected_players: number, agent_count: number, status = 'waiting') =>
+  ({
+    id: 'room-1',
+    code: CODE,
+    game_type: 'usurper',
+    status,
+    manager_id: 'm',
+    expected_players,
+    role_config: null,
     intro_phase_enabled: false,
     agent_count,
   }) as unknown as Room;
@@ -127,6 +142,90 @@ describe('POST /api/rooms/[code]/config: the bot count', () => {
     db.getRoomMembers.mockResolvedValue([person('m')]);
     expect((await save({ agent_count: -1 })).status).toBe(400);
     expect((await save({ agent_count: 1.5 })).status).toBe(400);
+    expect(db.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/rooms/[code]/config: an Avalon room', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    db.getCurrentUser.mockResolvedValue({ id: 'm' });
+  });
+
+  it('saves the role setup and the intro round with the players and the bots', async () => {
+    db.findRoomByCode.mockResolvedValue(room(5, 0));
+    db.getRoomMembers.mockResolvedValue([person('m')]);
+    const res = await save({ expected_players: 7, agent_count: 2, intro_phase_enabled: true });
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({
+      expected_players: 7,
+      agent_count: 2,
+      role_config: { merlin: true },
+      intro_phase_enabled: true,
+    });
+    expect(db.update).toHaveBeenCalledWith({
+      role_config: { merlin: true },
+      lady_of_lake_enabled: false,
+      intro_phase_enabled: true,
+      expected_players: 7,
+      agent_count: 2,
+    });
+  });
+
+  it('refuses a role setup the new player count has no room for', async () => {
+    db.findRoomByCode.mockResolvedValue(room(7, 0));
+    db.getRoomMembers.mockResolvedValue([person('m')]);
+    const res = await save({ role_config: { merlin: true, lunatic: true }, expected_players: 5 });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('INVALID_ROLE_CONFIG');
+    expect(db.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/rooms/[code]/config: a Usurper room', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    db.getCurrentUser.mockResolvedValue({ id: 'm' });
+  });
+
+  it('saves the players and the bots, and nothing of Avalon', async () => {
+    db.findRoomByCode.mockResolvedValue(usurperRoom(5, 0));
+    db.getRoomMembers.mockResolvedValue([person('m')]);
+    const res = await save({
+      expected_players: 8,
+      agent_count: 3,
+      role_config: { merlin: true },
+      intro_phase_enabled: true,
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({ expected_players: 8, agent_count: 3 });
+    expect(db.update).toHaveBeenCalledWith({ expected_players: 8, agent_count: 3 });
+  });
+
+  it('sends the newest bots away when the count is lowered, as in Avalon', async () => {
+    db.findRoomByCode.mockResolvedValue(usurperRoom(6, 4));
+    db.getRoomMembers.mockResolvedValue([person('m'), bot('b1', 1), bot('b2', 2), bot('b3', 3), bot('b4', 4)]);
+    expect((await save({ expected_players: 5 })).status).toBe(200);
+    const res = await save({ expected_players: 5, agent_count: 2 });
+    expect(res.status).toBe(200);
+    expect(db.removed).toHaveBeenCalledWith(['b4', 'b3']);
+  });
+
+  it('keeps a seat for a person, and never goes below those seated', async () => {
+    db.findRoomByCode.mockResolvedValue(usurperRoom(6, 0));
+    db.getRoomMembers.mockResolvedValue(['m', 'a', 'b', 'c', 'd', 'e'].map(person));
+    expect((await save({ expected_players: 5 })).status).toBe(400);
+    expect((await save({ agent_count: 1 })).status).toBe(400);
+    db.getRoomMembers.mockResolvedValue([person('m')]);
+    expect((await save({ agent_count: 6 })).status).toBe(400);
+    expect((await save({ expected_players: 11 })).status).toBe(400);
+    expect(db.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses once the game has started', async () => {
+    db.findRoomByCode.mockResolvedValue(usurperRoom(5, 0, 'started'));
+    const res = await save({ expected_players: 6 });
+    expect(res.status).toBe(409);
     expect(db.update).not.toHaveBeenCalled();
   });
 });

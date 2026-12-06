@@ -59,6 +59,19 @@ export async function GET(request: Request, { params }: RouteParams) {
       return errors.roomNotFound();
     }
 
+    // A Usurper room has no role setup, no Lady, no AI review, and its lobby
+    // shows no link to a previous game.
+    if (room.game_type === 'usurper') {
+      const data: RoomDetails = {
+        ...details,
+        roles_in_play: [],
+        lady_of_lake_holder: null,
+        ai_review: { enabled: false, mode: 'blind' },
+        previous_game: null,
+      };
+      return NextResponse.json({ data });
+    }
+
     // Compute roles in play from room configuration
     if (!isValidRoleConfig(room.role_config)) {
       return errors.internalError('Room has an invalid role setup');

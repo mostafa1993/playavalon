@@ -33,6 +33,7 @@ async function main() {
     'team_proposals',
     'player_roles',
     'games',
+    'usurper_games',
     'room_players',
     'rooms',
     'players',

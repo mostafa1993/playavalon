@@ -18,6 +18,7 @@ import type { AgentLogger } from '../util/logger.js';
 import { sleep } from '../util/jitter.js';
 import type { GameHistory } from '../types/History.js';
 import type { EvilRing, IntelGroups } from '../types/Identity.js';
+import type { UsurperGameResponse, UsurperMove } from '../usurper/types.js';
 
 export interface ApiErrorBody {
   error?: { code?: string; message?: string } | string;
@@ -145,6 +146,20 @@ export class ApiClient {
     return this.post(`/api/games/${gameId}/merlin-quiz`, { suspected_player_id: suspectedPlayerId });
   }
 
+  // ===== Usurper =====
+
+  /** The game as this bot may see it. */
+  async getUsurperGame(gameId: string): Promise<UsurperGameResponse> {
+    const res = await this.get<{ data: UsurperGameResponse }>(`/api/usurper/${gameId}`);
+    return res.data;
+  }
+
+  /** A move the rules refuse (the game moved on) answers 409. */
+  async usurperMove(gameId: string, move: UsurperMove): Promise<UsurperGameResponse> {
+    const res = await this.post<{ data: UsurperGameResponse }>(`/api/usurper/${gameId}/action`, move);
+    return res.data;
+  }
+
   // ===== Internal HTTP helpers =====
 
   private async get<T>(path: string): Promise<T> {
@@ -263,6 +278,8 @@ export interface GameLinkResponse {
   data: {
     has_game: boolean;
     game_id?: string;
+    /** Which game the room plays; its game_id is of that game's table. */
+    game_type?: 'avalon' | 'usurper';
     phase?: string;
     current_quest?: number;
     current_leader_id?: string;

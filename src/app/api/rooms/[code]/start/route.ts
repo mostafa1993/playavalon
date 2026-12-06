@@ -1,6 +1,7 @@
 /**
  * API Route: POST /api/rooms/[code]/start
- * Start the game (manager only, after all confirmations)
+ * Start the game (manager only). Avalon: after all confirmations. Usurper: once
+ * the room is full; this deals the game.
  */
 
 import { NextResponse } from 'next/server';
@@ -8,6 +9,7 @@ import { getCurrentUser, createServiceClient } from '@/lib/supabase/server';
 import { findRoomByCode, updateRoomStatus } from '@/lib/supabase/rooms';
 import { allPlayersConfirmed } from '@/lib/supabase/roles';
 import { validateRoomCode } from '@/lib/domain/validation';
+import { startUsurperGame } from '@/lib/usurper/start';
 import { errors, handleError } from '@/lib/utils/errors';
 
 interface RouteParams {
@@ -47,6 +49,15 @@ export async function POST(request: Request, { params }: RouteParams) {
     // Check if player is manager
     if (room.manager_id !== user.id) {
       return errors.notRoomManager();
+    }
+
+    // Usurper has no role distribution: the manager starts the full room, and
+    // the game is dealt here
+    if (room.game_type === 'usurper') {
+      const game = await startUsurperGame(supabase, room);
+      return NextResponse.json({
+        data: { started: true, room_code: code, status: 'started', game_id: game.id },
+      });
     }
 
     // Check current status

@@ -1,0 +1,83 @@
+# The names of the game.
+#
+# Every screen, message and rule text takes its names from this file: change a
+# name here and it changes everywhere people see it. The keys on the left are
+# what the code calls each thing. Leave them as they are, and change only the
+# words on the right.
+#
+# Write each name the way it reads in the middle of a sentence: "Regent" with a
+# capital because it is a title, "edict" without one. The game adds the capital
+# at the start of a sentence, and "a" or "an", by itself.
+#
+# `npm run dev` shows a change at once. A deployed site needs a new build.
+# A name that is missing or misspelled on the left stops the page with a
+# message that says which one.
+
+game:
+  name: Usurper
+  tagline: An empty throne, a divided council
+  # Opens the rules page: a sentence or two that set the scene.
+  story: The throne stands empty and a council rules in its place.
+
+# The players as a group: "the council elected ...", "The council" above the seats.
+table: council
+
+roles:
+  # Most of the players. `many` is also the name of their team: "Loyalists win".
+  loyalist:
+    one: Loyalist
+    many: Loyalists
+  # The hidden few. `many` is also the name of their team.
+  traitor:
+    one: Traitor
+    many: Traitors
+  # The one of the few who wins the game by being elected Steward late on.
+  usurper: Usurper
+
+offices:
+  # Moves one seat each round, names a Steward, draws three edicts.
+  regent: Regent
+  # Named by the Regent and voted on by everyone; passes one of two edicts.
+  steward: Steward
+
+# What the Regent and the Steward pass.
+edict:
+  one: edict
+  many: edicts
+  # The two kinds. Each is put in front of the word above: "a Loyal edict".
+  loyal: Loyal
+  traitor: Traitor
+
+# The count of governments that failed in a row: "unrest grows by one".
+unrest: unrest
+
+votes:
+  aye: Aye
+  nay: Nay
+
+# The Regent and the Steward throwing both edicts away: "ask for a veto".
+veto: veto
+
+# What some Traitor edicts let the Regent do.
+#   name: the power itself
+#   act:  the button, in front of a player's name: "look into Ali"
+#   did:  the history and the rules: "Bo looked into Ali", "Ali was executed"
+powers:
+  # Learn which side a player is on.
+  inquiry:
+    name: Inquiry
+    act: look into
+    did: looked into
+  # Name the next Regent.
+  appointment:
+    name: Appointment
+    act: appoint
+    did: appointed
+  # See the next three edicts.
+  foresight:
+    name: Foresight
+  # Put a player out of the game.
+  execution:
+    name: Execution
+    act: execute
+    did: executed

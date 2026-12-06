@@ -45,8 +45,10 @@ export interface Database {
           status: RoomStatus;
           created_at: string;
           last_activity_at: string;
-          // Phase 2 additions
-          role_config: RoleConfig;
+          // The game the room is for
+          game_type: GameType;
+          // Avalon's setup; null in a room for another game
+          role_config: RoleConfig | null;
           lady_of_lake_enabled: boolean;
           lady_of_lake_holder_id: string | null;
           // Feature 022
@@ -65,8 +67,8 @@ export interface Database {
           status?: RoomStatus;
           created_at?: string;
           last_activity_at?: string;
-          // Phase 2 additions
-          role_config: RoleConfig;
+          game_type: GameType;
+          role_config: RoleConfig | null;
           lady_of_lake_enabled?: boolean;
           lady_of_lake_holder_id?: string | null;
           // Feature 022
@@ -85,8 +87,7 @@ export interface Database {
           status?: RoomStatus;
           created_at?: string;
           last_activity_at?: string;
-          // Phase 2 additions
-          role_config?: RoleConfig;
+          role_config?: RoleConfig | null;
           lady_of_lake_enabled?: boolean;
           lady_of_lake_holder_id?: string | null;
           // Feature 022
@@ -215,6 +216,9 @@ export interface Database {
   };
 }
 
+// The games a room can be for
+export type GameType = 'avalon' | 'usurper';
+
 // Room status enum
 // 'closed' = archived room (inactive but preserved for statistics)
 export type RoomStatus = 'waiting' | 'roles_distributed' | 'started' | 'closed';
@@ -246,8 +250,17 @@ export type Player = Database['public']['Tables']['players']['Row'];
 export type PlayerInsert = Database['public']['Tables']['players']['Insert'];
 export type PlayerUpdate = Database['public']['Tables']['players']['Update'];
 
-export type Room = Database['public']['Tables']['rooms']['Row'];
-export type RoomInsert = Database['public']['Tables']['rooms']['Insert'];
+type RoomRow = Database['public']['Tables']['rooms']['Row'];
+type RoomInsertRow = Database['public']['Tables']['rooms']['Insert'];
+
+/** What tells an Avalon room from a Usurper room: only Avalon has a role setup */
+type AvalonSetup = { game_type: 'avalon'; role_config: RoleConfig };
+type UsurperSetup = { game_type: 'usurper'; role_config: null };
+
+export type AvalonRoom = Omit<RoomRow, 'game_type' | 'role_config'> & AvalonSetup;
+export type UsurperRoom = Omit<RoomRow, 'game_type' | 'role_config'> & UsurperSetup;
+export type Room = AvalonRoom | UsurperRoom;
+export type RoomInsert = Omit<RoomInsertRow, 'game_type' | 'role_config'> & (AvalonSetup | UsurperSetup);
 export type RoomUpdate = Database['public']['Tables']['rooms']['Update'];
 
 export type RoomPlayer = Database['public']['Tables']['room_players']['Row'];

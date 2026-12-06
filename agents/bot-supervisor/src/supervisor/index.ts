@@ -30,6 +30,9 @@
  * starts the room's ears process (cli/ears.ts) with its first smart bot and
  * stops it when the last one is done, and relays what it hears, and each
  * bot's own words, to the room's smart bots over IPC (roomRelay.ts).
+ *
+ * That is Avalon. In a Usurper room every bot plays by rules, without a voice
+ * or a model (src/usurper/), so such a room gets no ears and no relay.
  */
 
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -72,6 +75,9 @@ interface AgentConfigSummary {
   /** `mode: smart` — the LLM brain, with a voice and the room's shared ears. */
   smart: boolean;
 }
+
+/** The game a room plays (rooms.game_type). */
+type Game = 'avalon' | 'usurper';
 
 interface SpawnedAgent {
   roomCode: string;
@@ -128,8 +134,10 @@ function loadConfigSummaries(): AgentConfigSummary[] {
   return summaries.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
 }
 
-function spawnAgent(roomCode: string, cfg: AgentConfigSummary, restartCount: number): SpawnedAgent {
-  log.info(`spawning agent ${cfg.username} for room ${roomCode}` + (restartCount > 0 ? ` (restart ${restartCount})` : ''));
+function spawnAgent(roomCode: string, game: Game, cfg: AgentConfigSummary, restartCount: number): SpawnedAgent {
+  log.info(`spawning agent ${cfg.username} for ${game} room ${roomCode}` + (restartCount > 0 ? ` (restart ${restartCount})` : ''));
+  // The voice, the model and the room's ears are Avalon's.
+  const smart = cfg.smart && game === 'avalon';
   // Children inherit the supervisor's full env via spawn's `env: process.env`.
   // We do NOT pass `--env-file` here:
   //   - In Docker, no .env file exists on disk (docker-compose populates env
@@ -139,7 +147,7 @@ function spawnAgent(roomCode: string, cfg: AgentConfigSummary, restartCount: num
   // We DID pass --env-file before, and it broke in Docker because Node 20.6+
   // treats `--env-file <path>` as a native fatal flag — exit code 9 when the
   // path doesn't exist.
-  const args = ['--import', 'tsx', RUN_CLI_PATH, cfg.path, '--room', roomCode];
+  const args = ['--import', 'tsx', RUN_CLI_PATH, cfg.path, '--room', roomCode, '--game', game];
   // Forward AGENT_BASE_URL if set (used in docker-compose to point children
   // at the in-network http://app:3000 instead of the public URL).
   if (process.env.AGENT_BASE_URL) {
@@ -158,7 +166,7 @@ function spawnAgent(roomCode: string, cfg: AgentConfigSummary, restartCount: num
   const key = `${roomCode}:${cfg.username}`;
   const tracked: SpawnedAgent = { roomCode, username: cfg.username, proc, restartCount };
   spawned.set(key, tracked);
-  if (cfg.smart) {
+  if (smart) {
     const room = roomHearing(roomCode);
     room.relay.addBot(cfg.username, { send: (m: ToBot) => sendTo(proc, m, cfg.username) });
     proc.on('message', (m) => room.relay.fromBot(cfg.username, m as FromBot));
@@ -167,7 +175,7 @@ function spawnAgent(roomCode: string, cfg: AgentConfigSummary, restartCount: num
   proc.on('exit', (code) => {
     log.info(`agent ${cfg.username} (room ${roomCode}) exited code=${code}`);
     spawned.delete(key);
-    if (cfg.smart) hearing.get(roomCode)?.relay.removeBot(cfg.username);
+    if (smart) hearing.get(roomCode)?.relay.removeBot(cfg.username);
     // Restart only on abnormal exits AND under the retry cap. Code 0 = the
     // agent saw game_over and exited cleanly; that's its job, don't restart.
     if (code !== 0 && tracked.restartCount < MAX_RESTARTS_PER_AGENT) {
@@ -176,12 +184,12 @@ function spawnAgent(roomCode: string, cfg: AgentConfigSummary, restartCount: num
       setTimeout(() => {
         // Only restart if we haven't been told to shut down.
         if (shuttingDown) return;
-        spawnAgent(roomCode, cfg, next);
+        spawnAgent(roomCode, game, cfg, next);
       }, 2000);
     } else if (code !== 0) {
       log.error(`agent ${cfg.username} for room ${roomCode} crashed ${MAX_RESTARTS_PER_AGENT} times; giving up`);
     }
-    if (cfg.smart) stopEarsIfDone(roomCode);
+    if (smart) stopEarsIfDone(roomCode);
   });
 
   return tracked;
@@ -252,7 +260,7 @@ async function reconcileOnce(supabase: SupabaseClient, configs: AgentConfigSumma
   // Rooms still waiting for the manager to distribute: the bot count can change there.
   const { data: rooms, error } = await supabase
     .from('rooms')
-    .select('id, code, agent_count, expected_players')
+    .select('id, code, game_type, agent_count, expected_players')
     .eq('status', 'waiting');
   if (error) {
     log.error('failed to query rooms', error);
@@ -291,7 +299,7 @@ async function reconcileOnce(supabase: SupabaseClient, configs: AgentConfigSumma
     }
 
     for (const cfg of toSpawn) {
-      spawnAgent(room.code, cfg, 0);
+      spawnAgent(room.code, room.game_type === 'usurper' ? 'usurper' : 'avalon', cfg, 0);
     }
   }
 }

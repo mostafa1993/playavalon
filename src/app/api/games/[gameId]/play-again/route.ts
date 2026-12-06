@@ -48,10 +48,11 @@ function respond(status: PlayAgainResult['status'], roomCode: string | null, htt
  * assignments into the stored setup.
  */
 function nextRoomSettings(finishedRoom: Room): RoomSettings {
-  if (!isValidRoleConfig(finishedRoom.role_config)) {
+  if (finishedRoom.game_type !== 'avalon' || !isValidRoleConfig(finishedRoom.role_config)) {
     throw new Error(`Room ${finishedRoom.id} has an invalid role setup`);
   }
   return {
+    game_type: 'avalon',
     expected_players: finishedRoom.expected_players,
     role_config: pickRoleConfig(finishedRoom.role_config),
     intro_phase_enabled: finishedRoom.intro_phase_enabled,

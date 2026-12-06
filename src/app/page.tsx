@@ -9,7 +9,7 @@ import { CreateRoomModal } from '@/components/CreateRoomModal';
 import { HomeHeader } from '@/components/HomeHeader';
 import { useAuth } from '@/hooks/useAuth';
 import { validateRoomCode } from '@/lib/domain/validation';
-import type { RoleConfig } from '@/types/role-config';
+import type { CreateRoomPayload } from '@/types/room';
 import { BarChart3, BookOpen, Heart, LogOut, Sparkles, Swords, UserRound } from 'lucide-react';
 import { APP_VERSION } from '@/lib/releases';
 
@@ -24,24 +24,14 @@ export default function Home() {
   const [roomCodeError, setRoomCodeError] = useState<string | null>(null);
   const [generalError, setGeneralError] = useState<string | null>(null);
 
-  const handleCreateRoom = async (
-    expectedPlayers: number,
-    roleConfig: RoleConfig,
-    introPhaseEnabled: boolean,
-    agentCount: number
-  ) => {
+  const handleCreateRoom = async (payload: CreateRoomPayload) => {
     setGeneralError(null);
     setIsCreatingRoom(true);
     try {
       const response = await fetch('/api/rooms', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          expected_players: expectedPlayers,
-          role_config: roleConfig,
-          intro_phase_enabled: introPhaseEnabled,
-          agent_count: agentCount,
-        }),
+        body: JSON.stringify(payload),
       });
       if (!response.ok) {
         const data = await response.json().catch(() => null);

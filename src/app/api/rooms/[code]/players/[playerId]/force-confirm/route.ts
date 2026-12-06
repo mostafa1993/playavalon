@@ -64,6 +64,11 @@ export async function POST(_request: Request, { params }: RouteParams) {
       return errors.roomNotFound();
     }
 
+    // Avalon's step: a room for another game has no roles to deal or setup to edit
+    if (room.game_type !== 'avalon') {
+      return errors.wrongGame();
+    }
+
     // Manager-only — not just any room member.
     if (room.manager_id !== user.id) {
       return NextResponse.json(

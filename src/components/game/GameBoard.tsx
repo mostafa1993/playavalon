@@ -39,7 +39,7 @@ export function GameBoard({ gameId }: GameBoardProps) {
   const { gameState, currentUserId: currentPlayerId, playerRole, specialRole, roomCode, isManager, sawGameEnd, loading, error, refetch } = useGameState(gameId);
   // Lives here, not in GameOver, so a remount of GameOver can't retry a move
   const playAgain = usePlayAgain({
-    gameId,
+    playAgainUrl: `/api/games/${gameId}/play-again`,
     nextRoom: gameState?.next_room ?? null,
     sawGameEnd,
     endedAt: gameState?.game.ended_at ?? null,

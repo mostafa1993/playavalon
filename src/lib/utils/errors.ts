@@ -98,6 +98,9 @@ export const errors = {
   notRoomManager: () =>
     errorResponse(ERROR_CODES.NOT_ROOM_MANAGER, 'Only the room manager can perform this action', 403),
 
+  wrongGame: () =>
+    errorResponse(ERROR_CODES.WRONG_GAME, "This room's game doesn't have that step", 409),
+
   roomNotFull: () =>
     errorResponse(ERROR_CODES.ROOM_NOT_FULL, 'Room must be full to distribute roles', 409),
 

@@ -21,8 +21,9 @@ import type { Brain } from '../brains/Brain.js';
 import type { Identity } from '../types/Identity.js';
 import type { Action } from '../types/Action.js';
 import type { Observation } from '../types/Observation.js';
-import { SessionManager } from './SessionManager.js';
-import { ApiClient, ApiError } from './ApiClient.js';
+import type { SessionManager } from './SessionManager.js';
+import { ApiError, type ApiClient } from './ApiClient.js';
+import { connect, joinRoom, startHeartbeat } from './connect.js';
 import { Observer } from './Observer.js';
 import { ActionExecutor } from './ActionExecutor.js';
 import { jitter, randomDelayMs, sleep } from '../util/jitter.js';
@@ -113,30 +114,9 @@ export class AgentEngine {
   private async bootstrap(): Promise<void> {
     const cfg = this.opts.config;
 
-    this.session = new SessionManager({
-      supabaseUrl: this.opts.supabaseUrl,
-      supabaseAnonKey: this.opts.supabaseAnonKey,
-      email: cfg.email,
-      password: cfg.resolved_password,
-      logger: this.logger,
-    });
-    await this.session.signIn();
-
-    this.api = new ApiClient({
-      baseUrl: cfg.runtime.base_url,
-      session: this.session,
-      logger: this.logger,
-      maxRetries5xx: cfg.runtime.max_action_retries,
-    });
-
-    // Sanity check: confirm the Bearer auth round-trip actually works against
-    // this server. Catches misconfigured base_url and auth-fix regressions
-    // immediately rather than 60s into a stuck poll loop.
-    const me = await this.api.whoAmI();
-    if (!me || me.id !== this.session.getUserId()) {
-      throw new Error(`whoAmI mismatch — server thinks we're ${me?.id ?? 'nobody'}, session says ${this.session.getUserId()}`);
-    }
-    this.logger.info('auth round-trip ok', { server_user_id: me.id });
+    const { session, api } = await connect(this.opts);
+    this.session = session;
+    this.api = api;
 
     this.observer = new Observer({
       api: this.api,
@@ -156,30 +136,11 @@ export class AgentEngine {
     this.brain = this.opts.brain ?? makeBrain(cfg);
 
     // Heartbeat — fire once immediately + on an interval.
-    this.startHeartbeat();
+    this.heartbeatTimer = startHeartbeat(this.api, cfg.runtime.heartbeat_interval_ms, this.logger);
   }
 
   private async joinRoomIfNeeded(): Promise<void> {
-    // Call POST /api/rooms/[code]/join unconditionally. The endpoint is
-    // idempotent: if we're already a member of this room it returns
-    // is_rejoin=true with 200 (and bumps our is_connected flag), so a
-    // "peek first" Observer.fetch() is redundant. Critically, that peek
-    // ALSO 403s with NOT_ROOM_MEMBER when the bot isn't yet in the room
-    // (Observer.fetch → GET /api/rooms/[code], which requires membership)
-    // — so we have to join before we can observe.
-    this.logger.info(`joining room ${this.opts.roomCode}`);
-    try {
-      await this.api.joinRoom(this.opts.roomCode);
-      this.logger.info('joined (or already a member)');
-    } catch (err) {
-      if (err instanceof ApiError && err.code === 'PLAYER_ALREADY_IN_ROOM') {
-        // Server says we're in a DIFFERENT room (the join endpoint checks
-        // getPlayerCurrentRoom and rejects if it returns another room).
-        // Treat as fatal — manual cleanup needed.
-        throw new Error(`agent is already in another room; clean up before retrying. (${err.message})`);
-      }
-      throw err;
-    }
+    await joinRoom(this.api, this.opts.roomCode, this.logger);
   }
 
   private async mainLoop(): Promise<void> {
@@ -448,14 +409,6 @@ export class AgentEngine {
     const b = this.opts.config.brain;
     if (b.type === 'rule') return b.options as Record<string, unknown>;
     return {};
-  }
-
-  private startHeartbeat(): void {
-    const tick = () => {
-      this.api.heartbeat().catch((err) => this.logger.debug('heartbeat failed', { error: (err as Error).message }));
-    };
-    tick();
-    this.heartbeatTimer = setInterval(tick, this.opts.config.runtime.heartbeat_interval_ms);
   }
 
   private async cleanup(): Promise<void> {

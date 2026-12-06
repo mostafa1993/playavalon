@@ -27,6 +27,20 @@ npm run dev
 cd agents && npx tsx src/cli/run.ts configs/alice.yaml --room <ROOM_CODE>
 ```
 
+## The second game: Usurper
+
+The supervisor starts a bot for a Usurper room with `--game usurper`
+(`cli/run.ts`), which runs `src/usurper/engine.ts` instead of the Avalon
+engine: the bot takes its seat, waits for the manager to start the game, and
+plays by the rules in `src/usurper/brain.ts`. It has no voice and no model,
+and the room gets no ears, whatever the bot's `mode`. Its thinking time before
+a move comes from the `timing` its config already has (naming a Steward waits
+as long as proposing a team, an edict as long as a quest card, a power as long
+as the Lady of the Lake).
+
+`test/usurperBrain.test.ts` plays whole games with a bot in every seat against
+the app's own rules (`src/lib/usurper/` at the repo root).
+
 ## How to define an agent
 
 Each agent is a small YAML file in `agents/bot-supervisor/configs/`:

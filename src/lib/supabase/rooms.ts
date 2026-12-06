@@ -4,7 +4,7 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Room, RoomInsert, RoomPlayer, RoomStatus } from '@/types/database';
+import type { GameType, Room, RoomInsert, RoomPlayer, RoomStatus } from '@/types/database';
 import type { RoomListItem, RoomDetails, RoomPlayerInfo } from '@/types/room';
 import { getConnectionStatus } from '@/lib/domain/connection-status';
 import { longestPresentHuman, type RoomMember } from '@/lib/domain/room-members';
@@ -148,6 +148,7 @@ export async function getWaitingRooms(
     .select(`
       id,
       code,
+      game_type,
       manager_id,
       expected_players,
       created_at,
@@ -195,6 +196,7 @@ export async function getWaitingRooms(
   return (data || []).map((room: {
     id: string;
     code: string;
+    game_type: GameType;
     manager_id: string;
     expected_players: number;
     created_at: string;
@@ -206,6 +208,7 @@ export async function getWaitingRooms(
     return {
       id: room.id,
       code: room.code,
+      game_type: room.game_type,
       manager_display_name: managerMap.get(room.manager_id) || 'Unknown',
       expected_players: room.expected_players,
       current_players: currentPlayers,

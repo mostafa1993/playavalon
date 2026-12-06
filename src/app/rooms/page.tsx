@@ -7,8 +7,7 @@ import { RoomList } from '@/components/RoomList';
 import { CreateRoomModal } from '@/components/CreateRoomModal';
 import { useAuth } from '@/hooks/useAuth';
 import { RefreshCw } from 'lucide-react';
-import type { RoomListItem } from '@/types/room';
-import type { RoleConfig } from '@/types/role-config';
+import type { CreateRoomPayload, RoomListItem } from '@/types/room';
 
 const ROOM_LIST_REFRESH_MS = 5000;
 
@@ -105,7 +104,7 @@ export default function RoomsPage() {
     router.push(`/watch/${gameId}`);
   };
 
-  const handleCreateRoom = async (expectedPlayers: number, roleConfig: RoleConfig) => {
+  const handleCreateRoom = async (payload: CreateRoomPayload) => {
     if (!user) return;
 
     setIsCreatingRoom(true);
@@ -117,7 +116,7 @@ export default function RoomsPage() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ expected_players: expectedPlayers, role_config: roleConfig }),
+        body: JSON.stringify(payload),
       });
 
       const data = await response.json();

@@ -2,7 +2,10 @@
 /**
  * CLI: run a single agent against a room.
  *
- *   npx tsx agents/bot-supervisor/src/cli/run.ts <config.yaml> --room <CODE>
+ *   npx tsx agents/bot-supervisor/src/cli/run.ts <config.yaml> --room <CODE> [--game usurper]
+ *
+ * `--game` names the game the room plays (default avalon): the bot supervisor
+ * passes it; by hand, pass `--game usurper` for a Usurper room.
  *
  * The agent will:
  *   1. Load + validate the YAML config.
@@ -28,9 +31,11 @@ import { loadAgentConfig } from '../config/loader.js';
 import { makeLogger } from '../util/logger.js';
 import { tolerateLiveKitHandleErrors } from '@avalon/shared';
 import { AgentEngine } from '../engine/AgentEngine.js';
+import { UsurperEngine } from '../usurper/engine.js';
 
 interface ParsedOpts {
   room: string;
+  game: string;
   envFile: string;
   baseUrl?: string;
 }
@@ -60,6 +65,7 @@ async function main(): Promise<void> {
     .description('Run a single playavalon agent against a room')
     .argument('<config>', 'path to the agent YAML config')
     .requiredOption('-r, --room <code>', 'room code to join')
+    .option('-g, --game <game>', 'the game the room plays: avalon or usurper', 'avalon')
     .option('-e, --env-file <path>', 'path to .env file (default ../.env.local relative to /agents)', '../.env.local')
     .option('-b, --base-url <url>', 'override the API base URL from the config');
 
@@ -74,6 +80,11 @@ async function main(): Promise<void> {
 
   // Load env file BEFORE loading config (so credentials.password_env can resolve).
   loadEnvFile(opts.envFile);
+
+  if (opts.game !== 'avalon' && opts.game !== 'usurper') {
+    console.error(`--game must be avalon or usurper, not ${opts.game}`);
+    process.exit(1);
+  }
 
   const config = loadAgentConfig(configPath);
   if (opts.baseUrl) {
@@ -93,17 +104,19 @@ async function main(): Promise<void> {
   logger.info('starting', {
     config: config.config_path,
     room: opts.room.toUpperCase(),
+    game: opts.game,
     base_url: config.runtime.base_url,
     brain: config.brain.type,
   });
 
-  const engine = new AgentEngine({
+  const engineOptions = {
     config,
     roomCode: opts.room.toUpperCase(),
     supabaseUrl,
     supabaseAnonKey,
     logger,
-  });
+  };
+  const engine = opts.game === 'usurper' ? new UsurperEngine(engineOptions) : new AgentEngine(engineOptions);
 
   try {
     await engine.run();

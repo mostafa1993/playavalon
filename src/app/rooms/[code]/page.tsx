@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation';
 import { AlertTriangle, BookOpen, Search, Sparkles } from 'lucide-react';
 import { Lobby } from '@/components/Lobby';
 import type { RoomConfigUpdate } from '@/components/lobby/RoomConfigEditor';
+import type { UsurperSetupUpdate } from '@/components/lobby/UsurperSetupEditor';
 import { RoleRevealModal } from '@/components/RoleRevealModal';
 import { VideoRoom } from '@/components/video';
 import { ViewModeToggle } from '@/components/video/ViewModeToggle';
@@ -62,6 +63,8 @@ export default function RoomPage() {
       return;
     }
     if (status !== 'roles_distributed' && status !== 'started') return;
+    // Usurper deals no roles in the lobby: the game screen shows them
+    if (room?.room.game_type !== 'avalon') return;
 
     const loadRole = async () => {
       try {
@@ -80,7 +83,7 @@ export default function RoomPage() {
     };
 
     loadRole();
-  }, [room?.room.status, room?.room.last_activity_at, code]);
+  }, [room?.room.status, room?.room.game_type, room?.room.last_activity_at, code]);
 
   // Fallback lock sync: polling catches players who missed the LiveKit broadcast,
   // and re-applies the correct lock state when a player reconnects video mid-window.
@@ -98,7 +101,9 @@ export default function RoomPage() {
           if (response.ok) {
             const { data } = await response.json();
             if (data.has_game && data.game_id) {
-              router.push(`/game/${data.game_id}`);
+              router.push(
+                data.game_type === 'usurper' ? `/usurper/${data.game_id}` : `/game/${data.game_id}`
+              );
             }
           }
         } catch (err) {
@@ -170,6 +175,8 @@ export default function RoomPage() {
         const data = await response.json();
         throw new Error(data.error?.message || 'Failed to start game');
       }
+      // The room is now started: the effect above opens its game
+      await refresh();
     } catch (err) {
       setRoleError(err instanceof Error ? err.message : 'Failed to start game');
     } finally {
@@ -207,8 +214,8 @@ export default function RoomPage() {
     }
   };
 
-  // Edit room setup (role config + player count + intro) before distribution.
-  const handleUpdateConfig = async (update: RoomConfigUpdate) => {
+  // Edit the room's setup while it waits: players and bots, and in Avalon the roles and intro.
+  const handleUpdateConfig = async (update: RoomConfigUpdate | UsurperSetupUpdate) => {
     setIsUpdatingConfig(true);
     setUpdateConfigError(null);
     try {

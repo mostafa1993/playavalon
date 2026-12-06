@@ -34,6 +34,22 @@ Ehsan Sabaghian agrees to it.
 The license covers the code only. The game "The Resistance: Avalon" belongs to
 Indie Boards & Cards; this is a fan-made project, not affiliated with them.
 
+The second game
+
+The second game is based on Secret Hitler by Mike Boxleiter, Tommy Maranges and
+Mac Schubert (c) Goat, Wolf, & Cabbage (https://www.secrethitler.com), which is
+licensed under the Creative Commons Attribution-NonCommercial-ShareAlike 4.0
+International License (https://creativecommons.org/licenses/by-nc-sa/4.0/).
+It is an unofficial fan-made version, not affiliated with or endorsed by its
+makers. What is changed: it is played online, the screens and the wording of
+the rules are new, and the names used here may differ from the original.
+
+As that license requires, this version's rules and in-game wording (the text in
+src/components/usurper/UsurperRules.tsx, src/lib/usurper/text.ts and
+src/lib/usurper/names.yml) are shared under the same CC BY-NC-SA 4.0 license:
+with credit, not for commercial use, and under that same license when passed
+on. The MIT license above covers the code that runs the game.
+
 --------------------------------------------------------------------------------
 
 Third-party files

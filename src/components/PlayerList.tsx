@@ -7,6 +7,9 @@ interface PlayerListProps {
   players: RoomPlayerInfo[];
   currentUserId: string;
   expectedPlayers: number;
+  /** The list's heading and what an empty seat says; Avalon's by default */
+  title?: string;
+  emptySeatLabel?: string;
 }
 
 /**
@@ -16,6 +19,8 @@ export function PlayerList({
   players,
   currentUserId,
   expectedPlayers,
+  title = 'Knights at the Table',
+  emptySeatLabel = 'Waiting for knight...',
 }: PlayerListProps) {
   // Sort players: manager first, then by join time
   const sortedPlayers = [...players].sort((a, b) => {
@@ -30,7 +35,7 @@ export function PlayerList({
     <div className="space-y-2">
       <div className="flex items-center justify-between">
         <h3 className="font-display text-avalon-gold text-sm font-bold uppercase tracking-wider">
-          Knights at the Table
+          {title}
         </h3>
         <span className="text-avalon-silver text-sm font-bold">
           {players.length}/{expectedPlayers}
@@ -57,7 +62,7 @@ export function PlayerList({
                   <span className="text-avalon-silver/30 text-base">?</span>
                 </div>
                 <span className="text-avalon-silver/50 text-sm font-medium italic">
-                  Waiting for knight...
+                  {emptySeatLabel}
                 </span>
               </div>
             ))}

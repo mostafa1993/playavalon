@@ -56,6 +56,11 @@ export async function GET(request: Request, { params }: RouteParams) {
       return errors.roomNotFound();
     }
 
+    // Avalon's step: a room for another game has no roles to deal or setup to edit
+    if (room.game_type !== 'avalon') {
+      return errors.wrongGame();
+    }
+
     // Check if player is in this room
     const isMember = await isPlayerInRoom(supabase, room.id, user.id);
     if (!isMember) {

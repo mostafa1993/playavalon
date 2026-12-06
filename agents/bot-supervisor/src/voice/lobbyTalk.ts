@@ -13,8 +13,11 @@
  * at most). Someone else calling meanwhile is answered next.
  *
  * One voice at a time: the bot asks the supervisor for the floor (waiting its
- * turn behind other bots) and then for a quiet moment; if the lobby won't go
- * quiet it lets the answer go rather than talk over people. Bots answer people
+ * turn behind other bots) and then waits a few seconds for a quiet moment. Its
+ * caller is waiting, so in a lobby that won't go quiet it answers over the
+ * others' chatter, but never over the caller: if they keep talking, it lets
+ * the answer go. Only the caller's own microphone tells when they have
+ * finished; others talking don't hold the answer back. Bots answer people
  * only, never each other. Roles aren't in its prompt: nothing to let slip.
  * Once the game begins it stops, mid-answer too (after the sentence it is on).
  */
@@ -34,13 +37,13 @@ export interface LobbyTiming {
   quietMs: number;
   /** The caller silent this long: they have finished (longer than a pause between two sentences). */
   doneMs: number;
-  /** The longest the bot waits for a caller to finish before answering. */
+  /** The longest the bot waits for a caller to finish: before answering, and before speaking in a lobby that isn't quiet. */
   settleMaxMs: number;
   /** An answer not written in this long gets a second call alongside. */
   hedgeMs: number;
   /** The longest the bot waits for the floor (other bots named first answer before it). */
   floorWaitMs: number;
-  /** The longest it then waits for a quiet moment before letting the answer go. */
+  /** The longest it then waits for a quiet lobby before answering over the chatter. */
   quietWaitMs: number;
 }
 
@@ -59,7 +62,7 @@ export interface LobbyTalkDeps {
   timing?: Partial<LobbyTiming>;
 }
 
-const TIMING: LobbyTiming = { quietMs: 1_000, doneMs: 1_500, settleMaxMs: 8_000, hedgeMs: 4_500, floorWaitMs: 90_000, quietWaitMs: 15_000 };
+const TIMING: LobbyTiming = { quietMs: 1_000, doneMs: 1_500, settleMaxMs: 8_000, hedgeMs: 4_500, floorWaitMs: 90_000, quietWaitMs: 3_000 };
 /** Times an answer is written again because the caller said more meanwhile. */
 const MAX_REWRITES = 2;
 /** An answer is one to three short sentences. */
@@ -159,7 +162,7 @@ export class LobbyTalk {
         if (!this.active) return;
         // Everything before the call is past; the caller's request is answered; others' calls since are next.
         this.seen = call.index + 1;
-        if (answer) await this.say(answer);
+        if (answer) await this.say(answer, call.speaker);
       }
     } finally {
       this.busy = false;
@@ -169,8 +172,8 @@ export class LobbyTalk {
   /** Write the answer to a call once the caller has finished (again if they say more meanwhile). */
   private async answer(call: { index: number; speaker: string }): Promise<string> {
     for (let rewrites = 0; ; rewrites += 1) {
-      // A request comes in phrases: answer once the caller has finished.
-      await this.untilQuiet(this.t.settleMaxMs, this.t.doneMs);
+      // A request comes in phrases: answer once the caller has finished (others may go on talking).
+      await this.untilQuiet(this.t.settleMaxMs, this.t.doneMs, call.speaker);
       if (!this.active) return '';
       const lines = this.d.talk.lobby();
       const upTo = lines.length;
@@ -215,19 +218,22 @@ export class LobbyTalk {
     return (out.reply ?? '').trim();
   }
 
-  private async untilQuiet(maxMs: number, quietMs = this.t.quietMs): Promise<void> {
+  /** Wait until the lobby, or `who` alone, has been silent for `quietMs`; for `maxMs` at most. */
+  private async untilQuiet(maxMs: number, quietMs = this.t.quietMs, who?: string): Promise<void> {
     const until = Date.now() + maxMs;
-    while (this.someoneTalking(quietMs) && Date.now() < until) await sleep(100);
+    while (this.talking(quietMs, who) && Date.now() < until) await sleep(100);
   }
 
-  private someoneTalking(quietMs = this.t.quietMs): boolean {
+  /** Someone, or `who` alone, was heard talking within the last `quietMs`. */
+  private talking(quietMs = this.t.quietMs, who?: string): boolean {
     const now = Date.now();
+    if (who !== undefined) return now - (this.lastTalking.get(who) ?? 0) < quietMs;
     for (const at of this.lastTalking.values()) if (now - at < quietMs) return true;
     return false;
   }
 
-  /** Get the floor (in turn behind other bots), wait for quiet, say it, give the floor back. */
-  private async say(answer: string): Promise<void> {
+  /** Get the floor (in turn behind other bots), wait for quiet, say it to the caller, give the floor back. */
+  private async say(answer: string, caller: string): Promise<void> {
     const granted = new Promise<void>((resolve) => {
       this.floorGranted = resolve;
     });
@@ -241,9 +247,15 @@ export class LobbyTalk {
       }
       await this.untilQuiet(this.t.quietWaitMs);
       if (!this.active) return;
-      if (this.someoneTalking()) {
-        this.d.logger.info("[lobby] the lobby didn't go quiet; letting the answer go rather than talk over people");
-        return;
+      if (this.talking()) {
+        // The caller is waiting: the answer goes over others' chatter, never over the caller.
+        await this.untilQuiet(this.t.settleMaxMs, this.t.quietMs, caller);
+        if (!this.active) return;
+        if (this.talking(this.t.quietMs, caller)) {
+          this.d.logger.info(`[lobby] ${caller} kept talking; letting the answer go rather than talk over them`);
+          return;
+        }
+        this.d.logger.info(`[lobby] the lobby didn't go quiet; answering ${caller} over the chatter`);
       }
       // My line goes into the record as I start it: what's said meanwhile comes after it.
       const line = this.d.talk.addLobby(this.myName, answer, true);

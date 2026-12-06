@@ -69,6 +69,7 @@ const finishedRoom = {
   id: 'room-old',
   code: 'OLDOLD',
   status: 'closed',
+  game_type: 'avalon',
   expected_players: 7,
   // Role distribution wrote the last game's decoy into the stored setup
   role_config: { merlin: true, percival: true, merlin_decoy_enabled: true, _merlin_decoy_player_id: 'p3' },
@@ -192,6 +193,7 @@ describe('POST /api/games/[gameId]/play-again', () => {
       const claimedAt = db.claimNextRoom.mock.calls[0][3];
       expect(db.claimNextRoom).toHaveBeenCalledWith(expect.anything(), 'game-1', PLAYER, claimedAt);
       expect(db.createRoomForPlayer).toHaveBeenCalledWith(expect.anything(), PLAYER, {
+        game_type: 'avalon',
         expected_players: 7,
         // The public options only: no hidden assignment from the last game
         role_config: { merlin: true, percival: true, merlin_decoy_enabled: true },

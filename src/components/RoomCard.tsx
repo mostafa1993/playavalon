@@ -2,6 +2,7 @@
 
 import { Button } from '@/components/ui/Button';
 import { Eye } from 'lucide-react';
+import { GAME_NAME } from '@/lib/usurper/text';
 import type { RoomListItem } from '@/types/room';
 
 interface RoomCardProps {
@@ -24,7 +25,9 @@ export function RoomCard({
   isWatching = false,
 }: RoomCardProps) {
   const isFull = room.current_players >= room.expected_players;
-  const isGameInProgress = room.status === 'started' && !!room.current_game_id;
+  // A started room. Only Avalon games can be watched, so only they carry a game id.
+  const isGameInProgress = room.status === 'started';
+  const canWatch = isGameInProgress && !!room.current_game_id;
 
   return (
     <div className="card hover:border-avalon-gold/30 transition-all">
@@ -34,6 +37,9 @@ export function RoomCard({
           <div className="flex items-center gap-3">
             <span className="font-mono font-bold text-avalon-gold text-lg tracking-wider">
               {room.code}
+            </span>
+            <span className="badge bg-avalon-dark-lighter text-avalon-text-secondary text-xs">
+              {room.game_type === 'usurper' ? GAME_NAME : 'Avalon'}
             </span>
             {isFull && !isGameInProgress && (
               <span className="badge bg-avalon-silver/20 text-avalon-silver text-xs">
@@ -64,7 +70,7 @@ export function RoomCard({
         {/* Action Buttons */}
         <div className="flex gap-2">
           {/* Watch Button - only show for games in progress */}
-          {isGameInProgress && onWatch && (
+          {canWatch && onWatch && (
             <Button
               variant="ghost"
               size="sm"

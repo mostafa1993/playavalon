@@ -14,13 +14,15 @@ import { validateRoleConfig } from '@/lib/domain/role-config';
 import { generateSecureRoomCode } from '@/lib/utils/room-code';
 import { ERROR_CODES } from '@/lib/utils/constants';
 import { ApiError } from '@/lib/utils/errors';
-import type { Room } from '@/types/database';
+import { isValidPlayerCount as isValidUsurperPlayerCount } from '@/lib/usurper/setup';
+import type { Room, RoomInsert } from '@/types/database';
 import type { RoleConfig } from '@/types/role-config';
 
 /**
- * Everything a room is set up with
+ * Everything an Avalon room is set up with
  */
-export interface RoomSettings {
+export interface AvalonRoomSettings {
+  game_type: 'avalon';
   expected_players: number;
   /** The public options only (see pickRoleConfig) */
   role_config: RoleConfig;
@@ -31,19 +33,38 @@ export interface RoomSettings {
   ai_review_mode: 'blind' | 'god';
 }
 
+/**
+ * Everything a Usurper room is set up with: its roles follow from the number
+ * of players.
+ */
+export interface UsurperRoomSettings {
+  game_type: 'usurper';
+  expected_players: number;
+  /** Bot seats the bot supervisor fills; at least one seat stays human */
+  agent_count: number;
+}
+
+export type RoomSettings = AvalonRoomSettings | UsurperRoomSettings;
+
 const MAX_CODE_ATTEMPTS = 10;
 
 /**
  * Check a room's settings. Returns the error to send, or null when they're valid.
  */
 export function validateRoomSettings(settings: RoomSettings): ApiError | null {
-  if (!validatePlayerCount(settings.expected_players).valid) {
-    return new ApiError(ERROR_CODES.INVALID_PLAYER_COUNT, 'Player count must be 5-10', 400);
-  }
+  if (settings.game_type === 'usurper') {
+    if (!isValidUsurperPlayerCount(settings.expected_players)) {
+      return new ApiError(ERROR_CODES.INVALID_PLAYER_COUNT, 'Player count must be 5-10', 400);
+    }
+  } else {
+    if (!validatePlayerCount(settings.expected_players).valid) {
+      return new ApiError(ERROR_CODES.INVALID_PLAYER_COUNT, 'Player count must be 5-10', 400);
+    }
 
-  const configValidation = validateRoleConfig(settings.role_config, settings.expected_players);
-  if (!configValidation.valid) {
-    return new ApiError(ERROR_CODES.INVALID_ROLE_CONFIG, configValidation.errors.join('; '), 400);
+    const configValidation = validateRoleConfig(settings.role_config, settings.expected_players);
+    if (!configValidation.valid) {
+      return new ApiError(ERROR_CODES.INVALID_ROLE_CONFIG, configValidation.errors.join('; '), 400);
+    }
   }
 
   const agentCount = settings.agent_count;
@@ -112,21 +133,30 @@ export async function createRoomForPlayer(
 
   const code = await generateUniqueRoomCode(client);
 
-  const room = await createRoom(client, {
+  const seat = {
     code,
     manager_id: playerId,
     expected_players: settings.expected_players,
-    status: 'waiting',
-    role_config: settings.role_config,
-    lady_of_lake_enabled: settings.role_config.ladyOfLake || false,
-    // Feature 023: opt-in intro round at game start
-    intro_phase_enabled: settings.intro_phase_enabled,
+    status: 'waiting' as const,
     // Feature 024: bot count to auto-fill via the agent supervisor
     agent_count: settings.agent_count,
-    // Feature 022: AI Game Reviewer
-    ai_review_enabled: settings.ai_review_enabled,
-    ai_review_mode: settings.ai_review_mode,
-  });
+  };
+  const insert: RoomInsert =
+    settings.game_type === 'usurper'
+      ? { ...seat, game_type: 'usurper', role_config: null }
+      : {
+          ...seat,
+          game_type: 'avalon',
+          role_config: settings.role_config,
+          lady_of_lake_enabled: settings.role_config.ladyOfLake || false,
+          // Feature 023: opt-in intro round at game start
+          intro_phase_enabled: settings.intro_phase_enabled,
+          // Feature 022: AI Game Reviewer
+          ai_review_enabled: settings.ai_review_enabled,
+          ai_review_mode: settings.ai_review_mode,
+        };
+
+  const room = await createRoom(client, insert);
 
   try {
     await addPlayerToRoom(client, room.id, playerId);

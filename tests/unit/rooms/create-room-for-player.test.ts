@@ -31,10 +31,11 @@ vi.mock('@/lib/supabase/rooms', () => ({
 import {
   createRoomForPlayer,
   validateRoomSettings,
-  type RoomSettings,
+  type AvalonRoomSettings,
 } from '@/lib/rooms/create-room-for-player';
 
-const settings: RoomSettings = {
+const settings: AvalonRoomSettings = {
+  game_type: 'avalon',
   expected_players: 7,
   role_config: { merlin: true, percival: true, ladyOfLake: true },
   intro_phase_enabled: true,
@@ -98,6 +99,30 @@ describe('validateRoomSettings', () => {
   });
 });
 
+describe('validateRoomSettings for a Usurper room', () => {
+  const usurper = { game_type: 'usurper' as const, expected_players: 6, agent_count: 0 };
+
+  it('accepts 5 to 10 players', () => {
+    for (const expected_players of [5, 7, 10]) {
+      expect(validateRoomSettings({ ...usurper, expected_players })).toBeNull();
+    }
+  });
+
+  it('refuses a player count outside 5-10', () => {
+    for (const expected_players of [4, 11, 6.5]) {
+      const error = validateRoomSettings({ ...usurper, expected_players });
+      expect(error?.code).toBe(ERROR_CODES.INVALID_PLAYER_COUNT);
+    }
+  });
+
+  it('holds its bots to the same rule as Avalon: a whole number, with a seat left for a person', () => {
+    expect(validateRoomSettings({ ...usurper, agent_count: 5 })).toBeNull();
+    for (const agent_count of [6, -1, 1.5]) {
+      expect(validateRoomSettings({ ...usurper, agent_count })?.code).toBe(ERROR_CODES.INVALID_AGENT_COUNT);
+    }
+  });
+});
+
 describe('createRoomForPlayer', () => {
   const room = { id: 'room-1', code: 'ABCDEF' } as Room;
 
@@ -137,6 +162,7 @@ describe('createRoomForPlayer', () => {
       manager_id: 'p1',
       expected_players: 7,
       status: 'waiting',
+      game_type: 'avalon',
       role_config: settings.role_config,
       lady_of_lake_enabled: true,
       intro_phase_enabled: true,
@@ -145,6 +171,23 @@ describe('createRoomForPlayer', () => {
       ai_review_mode: 'god',
     });
     expect(db.addPlayerToRoom).toHaveBeenCalledWith(expect.anything(), 'room-1', 'p1');
+  });
+
+  it('creates a Usurper room with its bots, and no role setup or AI review', async () => {
+    await createRoomForPlayer(clientFindingCodes([0]), 'p1', {
+      game_type: 'usurper',
+      expected_players: 6,
+      agent_count: 3,
+    });
+    expect(db.createRoom).toHaveBeenCalledWith(expect.anything(), {
+      code: expect.stringMatching(/^[A-Z0-9]{6}$/),
+      manager_id: 'p1',
+      expected_players: 6,
+      status: 'waiting',
+      agent_count: 3,
+      game_type: 'usurper',
+      role_config: null,
+    });
   });
 
   it('draws another code while the drawn one is taken', async () => {

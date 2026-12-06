@@ -3,7 +3,7 @@
  * Updated for Phase 2: Special Roles & Configurations
  */
 
-import type { Room, RoomStatus } from './database';
+import type { GameType, Room, RoomStatus } from './database';
 import type { RoleConfig } from './role-config';
 
 // Re-export for convenience
@@ -12,11 +12,11 @@ export type { RoleConfig } from './role-config';
 /**
  * Room with computed properties for display
  */
-export interface RoomWithDetails extends Room {
+export type RoomWithDetails = Room & {
   manager_display_name: string;
   current_players: number;
   is_full: boolean;
-}
+};
 
 /**
  * Room list item for active rooms page
@@ -25,6 +25,7 @@ export interface RoomWithDetails extends Room {
 export interface RoomListItem {
   id: string;
   code: string;
+  game_type: GameType;
   manager_display_name: string;
   expected_players: number;
   current_players: number;
@@ -103,12 +104,13 @@ export interface RoomPlayerInfo {
  * Room creation payload (extended for Phase 2)
  */
 export interface CreateRoomPayload {
+  game_type: GameType;
   expected_players: number;
-  // Phase 2: role configuration (states whether Merlin is in the game)
-  role_config: RoleConfig;
+  // Avalon only: role configuration (states whether Merlin is in the game)
+  role_config?: RoleConfig;
   // Feature 023: opt into a one-time intro round at game start
   intro_phase_enabled?: boolean;
-  // Feature 024: number of bot players to auto-fill with the agent engine.
+  // Feature 024, both games: number of bot players to auto-fill with the agent engine.
   // Default 0 = no bots. Must be < expected_players (need at least 1 human).
   agent_count?: number;
 }
@@ -123,8 +125,9 @@ export interface CreateRoomResponse {
   expected_players: number;
   status: RoomStatus;
   created_at: string;
-  // Phase 2 additions
-  role_config: RoleConfig;
+  game_type: GameType;
+  // Avalon's setup; null and empty for a room of another game
+  role_config: RoleConfig | null;
   lady_of_lake_enabled: boolean;
   roles_in_play: string[];
 }

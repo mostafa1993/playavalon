@@ -33,13 +33,14 @@ export interface PlayAgainControls {
 }
 
 interface UsePlayAgainOptions {
-  gameId: string;
+  /** The finished game's play-again route, e.g. /api/games/<id>/play-again */
+  playAgainUrl: string;
   nextRoom: NextRoomState | null;
   sawGameEnd: boolean;
   endedAt: string | null;
 }
 
-export function usePlayAgain({ gameId, nextRoom, sawGameEnd, endedAt }: UsePlayAgainOptions): PlayAgainControls {
+export function usePlayAgain({ playAgainUrl, nextRoom, sawGameEnd, endedAt }: UsePlayAgainOptions): PlayAgainControls {
   const router = useRouter();
   const { disconnect } = useLiveKit();
   const [busy, setBusy] = useState(false);
@@ -99,7 +100,7 @@ export function usePlayAgain({ gameId, nextRoom, sawGameEnd, endedAt }: UsePlayA
   const playAgain = useCallback(() => {
     void attempt(async () => {
       for (let ask = 0; ask < MAX_ASKS; ask++) {
-        const response = await fetch(`/api/games/${gameId}/play-again`, { method: 'POST' });
+        const response = await fetch(playAgainUrl, { method: 'POST' });
         const body = await response.json().catch(() => null);
         if (!response.ok) {
           setError(body?.error?.message || 'Could not open the next game');
@@ -115,7 +116,7 @@ export function usePlayAgain({ gameId, nextRoom, sawGameEnd, endedAt }: UsePlayA
       setError('The next game is taking long to open. Try again.');
       return false;
     });
-  }, [attempt, enter, gameId]);
+  }, [attempt, enter, playAgainUrl]);
 
   const joinNextGame = useCallback(() => {
     if (!nextRoomCode) return;

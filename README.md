@@ -138,6 +138,52 @@ supabase/
 6. Game starts (placeholder for full game)
 7. When the game ends, any player presses "Play again": one new room opens with the same settings, every player still on the game-over screen is moved into its lobby, and anyone who comes back later gets a "Join next game" button
 
+## The second game: Usurper
+
+A room is for one of two games, chosen when it is created: Avalon, or Usurper.
+Usurper is a council game of elections and secret edicts for 5-10 players; its
+rules are on the Rules page (`/rules`, the Usurper tab) and in
+`src/components/usurper/UsurperRules.tsx`.
+
+It is based on [Secret Hitler](https://www.secrethitler.com) by Mike Boxleiter,
+Tommy Maranges and Mac Schubert (© Goat, Wolf, & Cabbage), used under the
+[Creative Commons BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+license. It is an unofficial fan-made version, not affiliated with or endorsed
+by its makers. What is changed: it is played online, the screens and the wording
+of the rules are new, and the names used here may differ from the original.
+That license asks for this credit, for no commercial use, and for the same
+license on anything built from the game (see [LICENSE](LICENSE)).
+
+- Rooms, accounts, seats, video and bots are shared with Avalon, and the lobby's
+  "Edit setup" card (players and bots) is the same in both games. A Usurper room
+  has no role setup, AI review, watching or stats: the manager starts the full
+  room and the roles are dealt.
+- Bots fill a Usurper room's empty seats as they do an Avalon room's (the Bots
+  number in the lobby and the create dialog; the bot supervisor seats them).
+  They play Usurper by rules, without a voice or a model, whatever their config's
+  `mode`: `agents/bot-supervisor/src/usurper/`.
+- The rules are pure functions in `src/lib/usurper/` (`engine.ts`), each
+  player's view of the game in `view.ts`, and the sentences shown on screen in
+  `text.ts`. The whole game is one JSON value on its `usurper_games` row
+  (migration 034), read and written only by the server.
+- The game's names (the game, the roles, the offices, the edicts, the powers)
+  are written once, in `src/lib/usurper/names.yml`. Every screen, message and
+  rule text is built from that file, so a name is changed there and nowhere
+  else; `tests/unit/usurper/renamed.test.ts` fails when a screen writes one out
+  by hand. Not from the file: the code's own names, the addresses
+  (`/usurper/...`), the database and this README.
+- The credit above is shown under the rules and under the game's board. It is
+  written once, in `src/components/usurper/Credit.tsx`, and is not built from
+  `names.yml`: whatever the names are changed to, the credit stays.
+- API: `GET /api/usurper/[gameId]` (the caller's view),
+  `POST /api/usurper/[gameId]/action` (a move), and
+  `POST /api/usurper/[gameId]/play-again`.
+- To try it alone on localhost: create a Usurper room, run
+  `npx tsx scripts/usurper-fake-players.ts <ROOM_CODE>` to fill the other seats
+  with stand-ins that play their own moves, then press Start Game. Or run the
+  bot supervisor (`cd agents/bot-supervisor && AGENTS_ENV_FILE=../../.env.local
+  npx tsx src/supervisor/index.ts`) and give the room bots.
+
 ## Development
 
 ### Running Tests
@@ -164,5 +210,6 @@ This project uses:
 
 The work by mostafa1993 is under the MIT License. The original code by Ehsan
 Sabaghian (from github.com/ehsanbiostat/avalon_2) stays all rights reserved
-unless Ehsan agrees otherwise. See [LICENSE](LICENSE) for the details and for
-third-party files.
+unless Ehsan agrees otherwise. The second game's rules and wording are under
+CC BY-NC-SA 4.0, the license of the game it is based on. See [LICENSE](LICENSE)
+for the details and for third-party files.
