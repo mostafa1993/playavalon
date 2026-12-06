@@ -6,6 +6,8 @@
  * (the test checks they agree), and tag the commit.
  */
 
+import { GAME_NAME } from '@/lib/usurper/text';
+
 export interface Release {
   version: string;
   /** YYYY-MM-DD */
@@ -15,6 +17,16 @@ export interface Release {
 }
 
 export const RELEASES: Release[] = [
+  {
+    version: '1.2.0',
+    date: '2026-12-06',
+    title: 'A second game',
+    highlights: [
+      `A second game to play: ${GAME_NAME}, a game of elections and hidden roles for 5 to 10 players. Choose the game when you create a room.`,
+      "Its rules are on the Rules page, next to Avalon's, and behind the Rules button during the game.",
+      'AI players can fill its empty seats too. In this game they play without a voice.',
+    ],
+  },
   {
     version: '1.1.0',
     date: '2026-12-04',
