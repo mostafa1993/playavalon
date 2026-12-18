@@ -23,6 +23,11 @@ const EXPECTED_4XX_CODES = new Set([
   'NOT_LEADER',
   'PLAYER_ALREADY_IN_ROOM',
   'NOT_ROOM_MEMBER',  // can briefly happen during reconnect; ok to retry
+  // The Assassin's consultation: its clocks are short, and the state may have moved on.
+  'CONSULT_ALREADY_CHOSEN',
+  'CONSULT_NOT_OPEN',
+  'CONSULT_CLOSED',
+  'ALREADY_ANSWERED',
 ]);
 
 export interface ActionExecutorOptions {
@@ -80,6 +85,21 @@ export class ActionExecutor {
           await this.opts.api.assassinGuess(gameId, action.target_id);
           return true;
         }
+        case 'assassin_consult': {
+          const gameId = this.requireGameId(action.kind);
+          await this.opts.api.assassinConsult(gameId, action.mode);
+          return true;
+        }
+        case 'assassin_partner': {
+          const gameId = this.requireGameId(action.kind);
+          await this.opts.api.assassinPickPartner(gameId, action.target_id);
+          return true;
+        }
+        case 'assassin_poll_vote': {
+          const gameId = this.requireGameId(action.kind);
+          await this.opts.api.assassinPollVote(gameId, action.target_id);
+          return true;
+        }
         case 'merlin_quiz': {
           const gameId = this.requireGameId(action.kind);
           await this.opts.api.submitMerlinQuiz(gameId, action.target_id);
@@ -108,6 +128,9 @@ export class ActionExecutor {
     if (action.kind === 'quest_action') return { choice: action.choice };
     if (action.kind === 'lady_investigate') return { target_id: action.target_id };
     if (action.kind === 'assassin_guess') return { target_id: action.target_id };
+    if (action.kind === 'assassin_consult') return { mode: action.mode };
+    if (action.kind === 'assassin_partner') return { target_id: action.target_id };
+    if (action.kind === 'assassin_poll_vote') return { target_id: action.target_id };
     if (action.kind === 'merlin_quiz') return { target_id: action.target_id };
     return {};
   }

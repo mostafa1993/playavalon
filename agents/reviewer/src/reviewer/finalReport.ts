@@ -143,8 +143,24 @@ export function recordText(record: GameRecord): string {
     }
   }
 
-  if (record.discussion || record.assassinPickId) {
+  const consult = record.assassinConsult ?? null;
+  if (record.discussion || record.assassinPickId || consult) {
     lines.push('', 'ASSASSIN PHASE');
+    if (consult?.mode === 'poll') {
+      lines.push('Before the pick the assassin polled the other evil players: who is Merlin?');
+      // The answers are the assassin's alone to see: a god record holds them.
+      const answers = record.mode === 'god' ? (record.assassinConsult?.pollAnswers ?? null) : null;
+      if (answers) {
+        if (answers.length === 0) lines.push('  (nobody answered in time)');
+        for (const a of answers) lines.push(`  ${name(a.voterId)} suggested ${name(a.suspectId)}`);
+      }
+    } else if (consult?.mode === 'talk') {
+      lines.push(
+        consult.partnerId
+          ? `Before the pick the assassin chose to talk with one evil teammate: ${name(consult.partnerId)}.`
+          : 'Before the pick the assassin chose to talk with an evil teammate, but picked nobody in time.'
+      );
+    }
     if (record.discussion) {
       const speakers = record.discussion.speakers.filter((s) => s.transcript.trim());
       lines.push('The discussion before the pick:');

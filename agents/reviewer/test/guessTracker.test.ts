@@ -305,6 +305,9 @@ const SOURCE: RecordSource = {
   ladyResults: async () => {
     throw new Error('the detective read a Lady result');
   },
+  pollAnswers: async () => {
+    throw new Error("the detective read the assassin's poll");
+  },
 };
 
 interface Call {

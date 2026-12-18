@@ -5,7 +5,8 @@
  * Design (zero duplicated gating):
  *   1. Ask RuleBrain what it would do right now.
  *   2. null / mechanical action (noop, confirm, continue) → pass through.
- *   3. Strategic action (propose, vote, quest, lady, assassin, quiz) → ask the
+ *   3. Strategic action (propose, vote, quest, lady, the assassin's strike and
+ *      its poll's answer, quiz) → ask the
  *      LLM for the same decision; validate; on ANY failure return RuleBrain's
  *      choice. The game can never stall on the LLM.
  *
@@ -27,13 +28,17 @@ import { RuleBrain } from '../RuleBrain/index.js';
 import { seatTable } from '../seats.js';
 import { voteReady } from '../voteTiming.js';
 import { raceWithDeadline } from '../deadline.js';
-import { assassinReady } from '../assassinTiming.js';
+import { strikeReady } from '../assassinTiming.js';
+import { renderConsultation } from '../consultation.js';
+import { strikeCandidates } from '../RuleBrain/assassin.js';
 
 const AUTO_APPROVE_VOTE_TRACK = 4;
 /** The assassin's guess on Carbon races the same prompt on Hydrogen (deadline.ts). */
 const FAST = { model: 'gemini-4-hydrogen', thinking_level: 'HIGH' } as const;
-/** The assassin decides after the discussion: Carbon gets a minute. */
+/** The assassin decides after the consultation: Carbon gets a minute. */
 const ASSASSIN_DEADLINE_MS = 60_000;
+/** A bot Assassin with a voice talks with one teammate this often; otherwise it polls the team. */
+export const TALK_SHARE = 0.5;
 
 export class LLMBrain implements Brain {
   private readonly fallback = new RuleBrain();
@@ -41,8 +46,8 @@ export class LLMBrain implements Brain {
   private llmUnavailable = false;
   /** When the bot first saw the proposal it may vote on. */
   private proposalSeen: { id: string; at: number } | null = null;
-  /** When the bot first saw the assassin phase. */
-  private assassinPhaseSeenAt: number | null = null;
+  /** When the bot Assassin first saw its consultation closed. */
+  private consultClosedSeenAt: number | null = null;
 
   async decide(ctx: BrainContext): Promise<Action | null> {
     const ruleAction = await this.fallback.decide(ctx);
@@ -64,13 +69,20 @@ export class LLMBrain implements Brain {
         return this.withFallback(ctx, ruleAction, () => this.decideQuest(ctx));
       case 'lady_investigate':
         return this.withFallback(ctx, ruleAction, () => this.decideLady(ctx));
-      case 'assassin_guess':
-        // Name Merlin after the evil players' discussion (assassinTiming.ts).
-        this.assassinPhaseSeenAt ??= Date.now();
-        if (!assassinReady({ now: Date.now(), phaseSeenAt: this.assassinPhaseSeenAt, discussion: ctx.discussionClock ?? null })) {
-          return null;
-        }
+      case 'assassin_consult':
+        // Consult the evil team before the strike: a poll, or (with a voice)
+        // a talk with one teammate, picked by the rule brain.
+        return ctx.hasVoice && ctx.rng() < TALK_SHARE ? { kind: 'assassin_consult', mode: 'talk' } : ruleAction;
+      case 'assassin_poll_vote':
+        return this.withFallback(ctx, ruleAction, () => this.decidePoll(ctx));
+      case 'assassin_guess': {
+        // Name Merlin after the consultation (assassinTiming.ts).
+        const consult = ctx.observation.game?.assassin_phase?.consult ?? null;
+        if (consult?.closed) this.consultClosedSeenAt ??= Date.now();
+        const talked = consult?.mode === 'talk' && consult.talk?.partner_id != null;
+        if (!strikeReady({ now: Date.now(), talked, closedSeenAt: this.consultClosedSeenAt })) return null;
         return this.withFallback(ctx, ruleAction, () => this.decideAssassin(ctx));
+      }
       case 'merlin_quiz':
         return this.withFallback(ctx, ruleAction, () => this.decideMerlinQuiz(ctx));
       default:
@@ -188,12 +200,35 @@ export class LLMBrain implements Brain {
 
   private async decideAssassin(ctx: BrainContext): Promise<Action | null> {
     const game = ctx.observation.game!;
-    const candidates = game.players.filter((p) => p.id !== ctx.identity.user_id);
-    const vars = { ...(await this.baseVars(ctx, game)), candidates: candidates.map((p) => p.display_name).join(', ') };
+    // Never a player the Assassin knows to be evil: its teammates, and whoever its consultation showed.
+    const allowed = new Set(strikeCandidates(ctx, game.assassin_phase?.consult ?? null));
+    const candidates = game.players.filter((p) => allowed.has(p.id));
+    const vars = {
+      ...(await this.baseVars(ctx, game)),
+      candidates: candidates.map((p) => p.display_name).join(', '),
+      consultation: renderConsultation(game),
+    };
     const out = await this.race<{ target: string; reason?: string }>(ctx, 'decide-assassin.yml', vars, ASSASSIN_DEADLINE_MS);
     this.noteReason(ctx, 'decide-assassin.yml', out.reason);
     const target = candidates.find((p) => p.display_name === out.target);
     return target ? { kind: 'assassin_guess', target_id: target.id } : null;
+  }
+
+  /** An evil teammate's answer to the Assassin's poll: 30 seconds, so a quick model (decide-poll.yml). */
+  private async decidePoll(ctx: BrainContext): Promise<Action | null> {
+    const game = ctx.observation.game!;
+    const poll = game.assassin_phase?.consult?.poll;
+    if (!poll) return null;
+    const candidates = game.players.filter((p) => poll.candidate_ids.includes(p.id));
+    const assassin = game.players.find((p) => p.id === game.assassin_phase?.assassin_id)?.display_name ?? 'the Assassin';
+    const out = await this.llm!.runJson<{ target: string; reason?: string }>('decide-poll.yml', {
+      ...(await this.baseVars(ctx, game)),
+      candidates: candidates.map((p) => p.display_name).join(', '),
+      assassin,
+    });
+    this.noteReason(ctx, 'decide-poll.yml', out.reason);
+    const target = candidates.find((p) => p.display_name === out.target);
+    return target ? { kind: 'assassin_poll_vote', target_id: target.id } : null;
   }
 
   private async decideMerlinQuiz(ctx: BrainContext): Promise<Action | null> {

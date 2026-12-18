@@ -9,8 +9,8 @@
  * also keeps its place in the speaking order, and a turn in which nothing was
  * said is noted as over (a bot waiting on the speaker before it needn't wait).
  *
- * The assassin-phase discussion (evil players talking freely, no timer turns)
- * is kept apart, in the order heard, each line marked if a bot said it.
+ * The Assassin's talk with one evil teammate before the strike (no timer
+ * turns) is kept apart, in the order heard, each line marked if a bot said it.
  *
  * Nothing is trimmed: a whole game is far below the model's context window,
  * and the early quests matter to the end. `version` counts what has been
@@ -96,7 +96,7 @@ export class TalkMemory {
     return this.turns.slice(Math.min(version, this.turns.length));
   }
 
-  /** The assassin-phase discussion so far. */
+  /** The Assassin's talk with a teammate so far. */
   discussion(): readonly DiscussionLine[] {
     return this.discussionLines;
   }

@@ -170,6 +170,7 @@ describe('summaryView', () => {
     expect(view.assassinPhase).toEqual({
       assassin: 'Bo',
       pick: 'Ana',
+      consult: null, // a game from before the Assassin could consult
       durationSec: 119.6,
       // Silent speakers left out; the unsure transcript kept, and marked.
       speakers: [
@@ -195,6 +196,28 @@ describe('summaryView', () => {
     // A stray result in a blind record is never shown.
     const leaky = { ...blind, record: { ...blind.record, lady: [{ ...blind.record.lady[0]!, result: 'evil' }] } };
     expect(summaryView(leaky)!.quests[0]!.lady[0]!.result).toBeNull();
+  });
+
+  it("shows how the Assassin consulted the evil team: a poll's answers in god mode only, a talk's teammate in both", () => {
+    const polled = { mode: 'poll' as const, partnerId: null, pollAnswers: [{ voterId: 'd', suspectId: 'a' }] };
+    expect(summaryView({ ...god, record: { ...god.record, assassinConsult: polled } })!.assassinPhase!.consult).toEqual({
+      mode: 'poll',
+      answers: [{ voter: 'Di', suspect: 'Ana' }],
+    });
+    // A blind record holds no answer; a stray one is never shown.
+    const blindPolled = { ...blind, record: { ...blind.record, assassinConsult: polled } };
+    expect(summaryView(blindPolled)!.assassinPhase!.consult).toEqual({ mode: 'poll', answers: null });
+
+    for (const summary of [god, blind]) {
+      const talked = { ...summary, record: { ...summary.record, assassinConsult: { mode: 'talk' as const, partnerId: 'd' } } };
+      expect(summaryView(talked as typeof summary)!.assassinPhase!.consult).toEqual({ mode: 'talk', partner: 'Di' });
+    }
+    const nobody = { ...blind, record: { ...blind.record, assassinConsult: { mode: 'talk' as const, partnerId: null } } };
+    expect(summaryView(nobody)!.assassinPhase!.consult).toEqual({ mode: 'talk', partner: null });
+
+    // No consultation, and a record from before it existed: nothing to show.
+    expect(summaryView({ ...god, record: { ...god.record, assassinConsult: null } })!.assassinPhase!.consult).toBeNull();
+    expect(summaryView(god)!.assassinPhase!.consult).toBeNull();
   });
 
   it('shows no assassin phase without a discussion or a pick, and an unknown reason as it is', () => {

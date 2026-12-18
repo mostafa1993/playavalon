@@ -23,4 +23,9 @@ export type Action =
   // Phase 3+
   | { kind: 'lady_investigate'; target_id: string }
   | { kind: 'assassin_guess'; target_id: string }
+  // The Assassin consults the evil team before the strike: a poll, or a talk
+  // with one teammate (chosen once); an evil teammate answers the poll.
+  | { kind: 'assassin_consult'; mode: 'poll' | 'talk' }
+  | { kind: 'assassin_partner'; target_id: string }
+  | { kind: 'assassin_poll_vote'; target_id: string }
   | { kind: 'merlin_quiz'; target_id: string | null };

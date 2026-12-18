@@ -11,6 +11,8 @@ import { getPlayerVote, getVotedPlayerIds, getVotesForProposal } from '@/lib/sup
 import { getActionCount, hasPlayerSubmittedAction } from '@/lib/supabase/quest-actions';
 import { getInvestigatedPlayerIds, getLastInvestigation, getPreviousLadyHolderIds } from '@/lib/supabase/lady-investigations';
 import { getPlayerRole } from '@/lib/supabase/roles';
+import { loadConsult } from '@/lib/supabase/assassin-consult';
+import { canChooseConsult, consultView, isTableHelper, speaksAs } from '@/lib/domain/assassin-consult';
 import { findRoomById, isPlayerInRoom } from '@/lib/supabase/rooms';
 import { getQuestRequirementsMap } from '@/lib/domain/quest-config';
 import { isLadyPhase } from '@/lib/domain/game-state-machine';
@@ -18,7 +20,7 @@ import { getConnectionStatus } from '@/lib/domain/connection-status';
 import { playedInGame } from '@/lib/domain/game-membership';
 import { publicGame } from '@/lib/domain/public-game';
 import { errors, handleError } from '@/lib/utils/errors';
-import type { GameState, GamePlayer, LadyOfLakeState, NextRoomState } from '@/types/game';
+import type { AssassinPhaseState, GameState, GamePlayer, LadyOfLakeState, NextRoomState } from '@/types/game';
 
 interface RouteParams {
   params: Promise<{ gameId: string }>;
@@ -73,7 +75,7 @@ export async function GET(request: Request, { params }: RouteParams) {
     // Get player display names and activity for seating display
     const { data: playersData } = await supabase
       .from('players')
-      .select('id, display_name, last_activity_at')
+      .select('id, display_name, username, last_activity_at')
       .in('id', game.seating_order);
 
     const displayNameMap = new Map(
@@ -202,25 +204,29 @@ export async function GET(request: Request, { params }: RouteParams) {
     const playerRole = playerRoleData?.role || 'good';
     const specialRole = playerRoleData?.special_role || null;
 
-    // Build assassin phase state if in assassin phase
-    let assassinPhase = null;
+    // Build assassin phase state if in assassin phase: the Assassin, and the
+    // Assassin's consultation with the evil team as this player may see it
+    // (src/lib/domain/assassin-consult.ts)
+    let assassinPhase: AssassinPhaseState | null = null;
     let isAssassin = false;
     if (game.phase === 'assassin') {
-      const { data: assassinData } = await supabase
-        .from('player_roles')
-        .select('player_id')
-        .eq('room_id', game.room_id)
-        .eq('special_role', 'assassin')
-        .single();
+      const dealtRoles = Array.from(playerRolesMap, ([player_id, r]) => ({ player_id, ...r }));
+      const consult = await loadConsult(supabase, game, dealtRoles);
 
-      if (assassinData) {
-        const assassinDisplayName = displayNameMap.get(assassinData.player_id) || 'Unknown';
+      if (consult) {
+        const { cast, record } = consult;
+        const now = Date.now();
+        const nameOf = (id: string) => displayNameMap.get(id) || 'Unknown';
+        const myUsername = (playersData || []).find((p: { id: string }) => p.id === user.id)?.username;
+        isAssassin = user.id === cast.assassinId;
         assassinPhase = {
-          assassin_id: assassinData.player_id,
-          assassin_display_name: assassinDisplayName,
-          can_guess: user.id === assassinData.player_id,
+          assassin_id: cast.assassinId,
+          assassin_display_name: nameOf(cast.assassinId),
+          can_guess: isAssassin,
+          can_consult: canChooseConsult(record, cast, user.id),
+          consult: consultView(record, cast, user.id, now, nameOf),
+          speaks_as: speaksAs(record, cast, user.id, now, isTableHelper(myUsername, process.env.TABLE_HELPER_USERNAMES)),
         };
-        isAssassin = user.id === assassinData.player_id;
       }
     }
 

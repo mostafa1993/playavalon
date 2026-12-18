@@ -46,6 +46,11 @@ const TimingConfig = z
     continue_ms:       RangeMs.default([500, 2500]),
     lady_investigate_ms: RangeMs.default([3000, 8000]),
     assassin_guess_ms: RangeMs.default([10000, 25000]),
+    // The Assassin's consultation: choosing a poll or a talk, picking the
+    // teammate (the talk's 50 s are running), answering the poll (30 s).
+    assassin_consult_ms: RangeMs.default([3000, 8000]),
+    assassin_partner_ms: RangeMs.default([1500, 4000]),
+    assassin_poll_vote_ms: RangeMs.default([1000, 4000]),
     merlin_quiz_vote_ms: RangeMs.default([3000, 12000]),
   })
   .default({});

@@ -27,6 +27,10 @@ export interface GameRow {
   current_leader_id: string;
   quest_results: QuestResultRow[];
   assassin_guess_id: string | null;
+  /** How the Assassin consulted the evil team before the pick; null: not at all. */
+  assassin_consult_mode: 'poll' | 'talk' | null;
+  /** The teammate picked for the talk. */
+  assassin_consult_partner_id: string | null;
   winner: 'good' | 'evil' | null;
   win_reason: string | null;
   ended_at: string | null;
@@ -66,6 +70,12 @@ export interface LadyResultRow extends LadyUseRow {
   result: 'good' | 'evil';
 }
 
+/** Private: an evil teammate's answer to the Assassin's poll, which only the Assassin saw. */
+export interface PollAnswerRow {
+  voter_id: string;
+  suspect_id: string;
+}
+
 /** Private: who has which role. */
 export interface RoleRow {
   player_id: string;
@@ -84,6 +94,8 @@ export interface RecordSource {
   roles(roomId: string): Promise<RoleRow[]>;
   /** God mode only. */
   ladyResults(): Promise<LadyResultRow[]>;
+  /** God mode only. */
+  pollAnswers(): Promise<PollAnswerRow[]>;
 }
 
 export function dbRecordSource(db: SupabaseClient, gameId: string): RecordSource {
@@ -92,12 +104,13 @@ export function dbRecordSource(db: SupabaseClient, gameId: string): RecordSource
       const { data, error } = await db
         .from('games')
         .select(
-          'id, room_id, seating_order, current_leader_id, quest_results, assassin_guess_id, winner, win_reason, ended_at'
+          'id, room_id, seating_order, current_leader_id, quest_results, assassin_guess_id, ' +
+            'assassin_consult_mode, assassin_consult_partner_id, winner, win_reason, ended_at'
         )
         .eq('id', gameId)
         .single();
       if (error) throw error;
-      return data as GameRow;
+      return data as unknown as GameRow;
     },
     async players(ids) {
       const { data, error } = await db.from('players').select('id, display_name').in('id', ids);
@@ -148,6 +161,14 @@ export function dbRecordSource(db: SupabaseClient, gameId: string): RecordSource
       if (error) throw error;
       return (data ?? []) as LadyResultRow[];
     },
+    async pollAnswers() {
+      const { data, error } = await db
+        .from('assassin_poll_votes')
+        .select('voter_id, suspect_id')
+        .eq('game_id', gameId);
+      if (error) throw error;
+      return (data ?? []) as PollAnswerRow[];
+    },
   };
 }
 
@@ -155,9 +176,10 @@ export function dbRecordSource(db: SupabaseClient, gameId: string): RecordSource
  * One element of an export file, a JSON array of games. Each holds the game's
  * rows: `game` (the `games` row), `room` (the `rooms` row), `players` ({id,
  * display_name}), `roles` ({player_id, role, special_role}), `proposals`
- * (`team_proposals` rows), `votes` ({proposal_id, player_id, vote}) and `lady`
- * (`lady_investigations` rows). A list with no rows is null. Other keys
- * (events, review) are not read.
+ * (`team_proposals` rows), `votes` ({proposal_id, player_id, vote}), `lady`
+ * (`lady_investigations` rows) and `poll` ({voter_id, suspect_id}: the
+ * answers to the Assassin's poll; absent in exports from before 2026-12-18).
+ * A list with no rows is null. Other keys (events, review) are not read.
  */
 export interface ExportedGame {
   game: ExportedGameRow;
@@ -167,10 +189,15 @@ export interface ExportedGame {
   proposals: ProposalRow[] | null;
   votes: VoteRow[] | null;
   lady: LadyResultRow[] | null;
+  poll?: PollAnswerRow[] | null;
 }
 
-/** The exported `games` row: the game as it ended. */
-export interface ExportedGameRow extends GameRow {
+/** The exported `games` row: the game as it ended. The consultation columns
+ *  are absent in exports from before 2026-12-18. */
+export interface ExportedGameRow
+  extends Omit<GameRow, 'assassin_consult_mode' | 'assassin_consult_partner_id'> {
+  assassin_consult_mode?: 'poll' | 'talk' | null;
+  assassin_consult_partner_id?: string | null;
   player_count: number;
   created_at: string;
 }
@@ -205,6 +232,8 @@ export function exportRecordSource(exported: ExportedGame): RecordSource {
         current_leader_id: g.current_leader_id,
         quest_results: g.quest_results,
         assassin_guess_id: g.assassin_guess_id,
+        assassin_consult_mode: g.assassin_consult_mode ?? null,
+        assassin_consult_partner_id: g.assassin_consult_partner_id ?? null,
         winner: g.winner,
         win_reason: g.win_reason,
         ended_at: g.ended_at,
@@ -222,5 +251,6 @@ export function exportRecordSource(exported: ExportedGame): RecordSource {
       })),
     roles: async () => exported.roles ?? [],
     ladyResults: async () => exported.lady ?? [],
+    pollAnswers: async () => exported.poll ?? [],
   };
 }

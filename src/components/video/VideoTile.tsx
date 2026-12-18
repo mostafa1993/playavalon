@@ -34,7 +34,7 @@ interface VideoTileProps {
 
 export function VideoTile({ participant, seatNumber, timerColor, timerProgress, isCurrentSpeaker = false, timeRemaining, isManager = false }: VideoTileProps) {
   const isSpeaking = useIsSpeaking(participant);
-  const { toggleMic, toggleCamera, reactions, controlsLocked, forceMuteParticipant, unmuteLocked } = useLiveKit();
+  const { toggleMic, toggleCamera, reactions, controlsLocked, micLocked, forceMuteParticipant, unmuteLocked } = useLiveKit();
   const reaction = reactions.get(participant.identity);
   // Force re-render when tracks change on this participant
   const [, setTrackUpdate] = useState(0);
@@ -74,7 +74,7 @@ export function VideoTile({ participant, seatNumber, timerColor, timerProgress, 
     : !!micPublication?.isSubscribed && !micPublication.isMuted;
   // After a manager force-mute, this player can't unmute themselves for a few seconds.
   const micUnmuteBlocked = isLocal && unmuteLocked && !isMicOn;
-  const micDisabled = controlsLocked || micUnmuteBlocked;
+  const micDisabled = controlsLocked || micLocked || micUnmuteBlocked;
   const rawName = participant.name || participant.identity;
   const name = seatNumber ? `${seatNumber} - ${rawName}` : rawName;
   const initials = rawName
@@ -250,7 +250,7 @@ export function VideoTile({ participant, seatNumber, timerColor, timerProgress, 
                 ? 'text-white/50 opacity-50 cursor-not-allowed'
                 : isMicOn ? 'text-white hover:text-avalon-gold' : 'text-red-400 hover:text-red-300'}
             `}
-            title={controlsLocked ? 'Locked while roles are being viewed' : micUnmuteBlocked ? 'Host muted you — you can unmute in a few seconds' : isMicOn ? 'Mute mic' : 'Unmute mic'}
+            title={controlsLocked ? 'Locked while roles are being viewed' : micLocked ? 'Microphones are closed while the Assassin decides' : micUnmuteBlocked ? 'Host muted you — you can unmute in a few seconds' : isMicOn ? 'Mute mic' : 'Unmute mic'}
           >
             {isMicOn ? <Mic size={14} /> : <MicOff size={14} />}
           </button>

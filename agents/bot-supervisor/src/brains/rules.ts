@@ -34,7 +34,9 @@ const ROLE_TEXT: Record<SpecialRole, string> = {
   servant: 'Loyal Servant of Arthur (good): knows nothing beyond being good.',
   assassin:
     'Assassin (evil): knows the evil team (not Oberon). If good wins three quests, names one ' +
-    'player as Merlin; a right guess wins the game for evil.',
+    'player as Merlin; a right guess wins the game for evil. The decision is the Assassin\'s alone; ' +
+    'before it, the Assassin may consult the other evil players once: a poll in which each names ' +
+    'who they think Merlin is, or a short talk with one of them.',
   morgana: 'Morgana (evil): knows the evil team (not Oberon); looks like Merlin to Percival.',
   mordred: 'Mordred (evil): knows the evil team (not Oberon); hidden from Merlin.',
   oberon_standard:

@@ -58,6 +58,16 @@ export interface ReviewAssassinPhaseView {
   assassin: string | null;
   /** Who the Assassin named as Merlin. */
   pick: string | null;
+  /**
+   * How the Assassin consulted the evil team before the pick: a poll of the
+   * other evil players (its answers, by name, in god mode only: they were the
+   * Assassin's alone to see), or a talk with one of them. Null: not at all,
+   * or a game from before the consultation existed.
+   */
+  consult:
+    | { mode: 'poll'; answers: Array<{ voter: string; suspect: string }> | null }
+    | { mode: 'talk'; partner: string | null }
+    | null;
   durationSec: number | null;
   /** Each speaker's transcript, as the record holds it; silent speakers left
    *  out. `lowConfidence`: speech-to-text was unsure of it, and the page marks
@@ -184,11 +194,25 @@ export function summaryView(summary: unknown): ReviewView | null {
     summary.mode === 'god'
       ? summary.record.players.find((p) => p.special_role === 'assassin') ?? null
       : null;
+  const consulted = record.assassinConsult ?? null;
+  const consult: ReviewAssassinPhaseView['consult'] =
+    consulted === null
+      ? null
+      : consulted.mode === 'talk'
+        ? { mode: 'talk', partner: consulted.partnerId ? name(consulted.partnerId) : null }
+        : {
+            mode: 'poll',
+            answers:
+              record.mode === 'god'
+                ? (record.assassinConsult?.pollAnswers ?? []).map((a) => ({ voter: name(a.voterId), suspect: name(a.suspectId) }))
+                : null,
+          };
   const assassinPhase: ReviewAssassinPhaseView | null =
-    discussion || record.assassinPickId
+    discussion || record.assassinPickId || consult
       ? {
           assassin: assassin ? assassin.display_name : null,
           pick: record.assassinPickId ? name(record.assassinPickId) : null,
+          consult,
           durationSec: discussion ? discussion.durationSec : null,
           speakers: (discussion?.speakers ?? [])
             .filter((s) => s.transcript.trim().length > 0)

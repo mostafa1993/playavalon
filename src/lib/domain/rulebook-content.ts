@@ -208,8 +208,9 @@ export const GAME_PHASES: GamePhaseInfo[] = [
     description: 'If Good wins 3 quests, Assassin guesses Merlin',
     order: 6,
     details: [
-      'Evil team discusses who Merlin might be',
-      'Assassin makes final selection',
+      'The Assassin alone decides, and every other microphone is closed',
+      'First the Assassin may consult the evil team once: a 30-second poll (each teammate names a suspect), or 50 seconds to pick one teammate and talk with them',
+      'Assassin makes final selection, at any time',
       'Correct guess = Evil wins despite quest losses',
       'Skipped in a game without Merlin: no Assassin is dealt, and Good wins at once',
     ],

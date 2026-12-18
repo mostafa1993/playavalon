@@ -1,9 +1,12 @@
 /**
- * Parses broadcasts on the 'discussion-timer' LiveKit topic (mirror of
- * useDiscussionTimer on the client side) and drives the DiscussionRecorder.
+ * Parses broadcasts on the 'discussion-timer' LiveKit topic and drives the
+ * DiscussionRecorder. The app sends them for the Assassin's talk with one
+ * evil teammate (src/hooks/useAssassinConsult.ts): "running" when the
+ * teammate is picked, with the seconds left of the talk, and stopped when
+ * they are up.
  *
  * Also auto-stops the recording after `durationSec` in case we miss the
- * manager's "stop" broadcast (packet loss, early disconnect, etc.).
+ * "stop" broadcast (packet loss, early disconnect, etc.).
  */
 
 /** What the discussion listener drives: the recorder, or a live transcriber. */

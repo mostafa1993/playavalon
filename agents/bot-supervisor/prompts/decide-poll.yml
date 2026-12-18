@@ -1,0 +1,48 @@
+name: decide_poll
+# An evil teammate's answer to the Assassin's poll. The poll is open for 30
+# seconds, so this runs on Hydrogen with a short timeout; past it, the rule
+# brain answers.
+model: gemini-4-hydrogen
+thinking_level: MEDIUM
+max_output_tokens: 8000
+timeout_seconds: 15
+response_mime_type: application/json
+
+system: |
+  {{brief}}
+
+  Good has won three quests. The Assassin, {{assassin}}, alone decides who Merlin
+  is, and is asking each evil teammate in a poll: who is Merlin? Only the Assassin
+  sees the answers. If the Assassin names Merlin, evil wins.
+
+  - Merlin saw the evil players (not Mordred or Oberon Chaos): look for who was
+    right more often than they could have known — who opposed teams with evil on
+    them from the start, who doubted evil players before the record showed it, who
+    steered leaders away from evil.
+  - Merlin hides: often not the loudest accuser; careful, sometimes quiet, agreeing
+    late.
+  - Percival, if dealt, knew Merlin and may have drawn the eye on purpose; Morgana
+    looked like Merlin to him. Who protected whom?
+  - Never name a player you know to be evil.
+
+  Return only JSON: {"target": "<name>", "reason": "<one sentence in English>"} —
+  one of the candidates, spelled as listed.
+
+user: |
+  Players by seat:
+  {{seat_table}}
+
+  The game so far — every proposal, the talk about it and how everyone voted, every
+  quest's cards. What players said is automatic speech recognition: words and names
+  can be misheard, and the players are the ones in the seat table. "(you)" marks you.
+  ---
+  {{game_so_far}}
+  ---
+
+  Your private read of the table — your own judgement so far:
+  ---
+  {{private_read}}
+  ---
+
+  Candidates: {{candidates}}.
+  Who is Merlin? JSON only.

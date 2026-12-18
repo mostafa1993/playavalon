@@ -20,14 +20,16 @@ const VARS: Record<string, string[]> = {
   'decide-vote.yml': [...BASE, 'proposed_team'],
   'decide-quest.yml': [...BASE],
   'decide-lady.yml': [...BASE, 'eligible_targets'],
-  'decide-assassin.yml': [...BASE, 'candidates'],
+  'decide-assassin.yml': [...BASE, 'candidates', 'consultation'],
+  // an evil teammate's answer to the Assassin's poll
+  'decide-poll.yml': [...BASE, 'candidates', 'assassin'],
   'decide-merlin-quiz.yml': [...BASE, 'candidates'],
   // generateTurnSpeech (src/voice/speechGen.ts)
   'speak-turn.yml': ['brief', 'seat_table', 'game_so_far', 'private_read', 'situation'],
   // streamUpdatedSpeech (src/voice/speechGen.ts)
   'speak-update.yml': ['brief', 'seat_table', 'game_so_far', 'private_read', 'situation', 'draft', 'new_since'],
-  // the discussion's replies (src/engine/discussionTalk.ts)
-  'discussion-reply.yml': ['brief', 'seat_table', 'game_so_far', 'private_read', 'discussion', 'last_line', 'you'],
+  // the Assassin's talk with one teammate (src/voice/discussionTalk.ts)
+  'discussion-reply.yml': ['brief', 'seat_table', 'game_so_far', 'private_read', 'discussion', 'last_line', 'you', 'your_part'],
   // LobbyTalk.write (src/voice/lobbyTalk.ts): the lobby, before the game (no brief, no game yet)
   'lobby-chat.yml': ['name', 'persona', 'players', 'setup', 'lobby', 'caller', 'request'],
   // ReadKeeper.update (src/brains/privateRead.ts)

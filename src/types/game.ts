@@ -77,6 +77,12 @@ export interface Game {
   next_room_id: string | null;
   next_room_claimed_by: string | null;
   next_room_claimed_at: string | null;
+  // The Assassin's consultation with the evil team (migration 035): the way
+  // chosen and when, and the teammate picked for a talk
+  assassin_consult_mode: AssassinConsultMode | null;
+  assassin_consult_started_at: string | null;
+  assassin_consult_partner_id: string | null;
+  assassin_consult_partner_at: string | null;
   created_at: string;
   updated_at: string;
   ended_at: string | null;
@@ -139,8 +145,16 @@ export interface GameUpdate {
   evil_ring_assignments?: EvilRingAssignments | null;
   // Feature 023
   in_intro_phase?: boolean;
+  // The Assassin's consultation (migration 035)
+  assassin_consult_mode?: AssassinConsultMode | null;
+  assassin_consult_started_at?: string | null;
+  assassin_consult_partner_id?: string | null;
+  assassin_consult_partner_at?: string | null;
   ended_at?: string | null;
 }
+
+/** How the Assassin consults the evil team before striking: a poll, or a talk with one teammate. */
+export type AssassinConsultMode = 'poll' | 'talk';
 
 export interface TeamProposal {
   id: string;
@@ -349,6 +363,67 @@ export interface AssassinPhaseState {
   assassin_id: string;
   assassin_display_name: string;
   can_guess: boolean; // True if current player is assassin
+  /** The Assassin, before consulting: may open a poll or a talk (once, one or the other). */
+  can_consult: boolean;
+  /** The Assassin's consultation with the evil team; null until one is chosen. */
+  consult: AssassinConsultState | null;
+  /**
+   * Why this player's microphone is open in the assassin phase: the Assassin,
+   * the teammate being talked to (while the talk runs), or a table helper.
+   * null: muted.
+   */
+  speaks_as: AssassinPhaseSpeaker | null;
+}
+
+export type AssassinPhaseSpeaker = 'assassin' | 'partner' | 'helper';
+
+/**
+ * The Assassin's consultation with the evil team, as one player may see it
+ * (src/lib/domain/assassin-consult.ts). Everyone sees the way chosen, the
+ * countdown, the count of answers and who is being talked to; only the
+ * Assassin sees the teammates to pick from and the poll's answers.
+ */
+export interface AssassinConsultState {
+  mode: AssassinConsultMode;
+  /** The countdown's length. */
+  duration_ms: number;
+  /** What was left of it when the server answered; 0 once it is over. */
+  remaining_ms: number;
+  /** Over: the poll's answers are all in or its time is up; the talk's time is up. */
+  closed: boolean;
+  poll: AssassinPollState | null;
+  talk: AssassinTalkState | null;
+}
+
+export interface AssassinPollState {
+  /** How many evil teammates were asked, and how many have answered. */
+  voters_total: number;
+  votes_in: number;
+  /** This player is an evil teammate who hasn't answered, and the poll is open. */
+  can_vote: boolean;
+  /** This player's own answer, if they gave one. */
+  my_vote_id: string | null;
+  /** Whom a teammate may name: every player but themselves and the Assassin. Empty for others. */
+  candidate_ids: string[];
+  /** The Assassin only, once the poll is closed: who suggested whom. */
+  results: AssassinPollAnswer[] | null;
+}
+
+export interface AssassinPollAnswer {
+  voter_id: string;
+  voter_display_name: string;
+  suspect_id: string;
+  suspect_display_name: string;
+}
+
+export interface AssassinTalkState {
+  /** The teammate picked; everyone sees it (they hear the talk). */
+  partner_id: string | null;
+  partner_display_name: string | null;
+  /** The Assassin, while a teammate can still be picked. */
+  can_pick: boolean;
+  /** The Assassin only, while picking: the evil teammates, by name (no roles). */
+  teammates: Array<{ id: string; display_name: string }> | null;
 }
 
 /**

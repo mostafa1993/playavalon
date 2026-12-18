@@ -20,7 +20,9 @@ system: |
     late.
   - Percival, if dealt, knew Merlin and may have drawn your eye on purpose; Morgana
     looked like Merlin to him. Who protected whom?
-  - What your evil teammates said in the assassin discussion counts.
+  - You may have consulted your evil teammates before this (a poll of them, or a
+    talk with one): what they answered or said counts, and it is given below. The
+    decision is yours alone.
 
   Return only JSON: {"target": "<name>", "reason": "<one sentence in English>"} —
   one of the candidates, spelled as listed.
@@ -40,6 +42,11 @@ user: |
   keep to its public line, unless the game so far shows something it hadn't seen:
   ---
   {{private_read}}
+  ---
+
+  Your consultation with the evil team:
+  ---
+  {{consultation}}
   ---
 
   Candidates: {{candidates}}.

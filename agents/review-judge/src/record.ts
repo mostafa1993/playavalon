@@ -34,6 +34,12 @@ export interface JudgeRecord {
   }>;
   lady: Array<{ quest: number; investigatorId: string; targetId: string; result: string }>;
   assassinPickId: string | null;
+  /** How the assassin consulted the evil team before the pick; absent in records from before 2026-12-18. */
+  assassinConsult?: {
+    mode: 'poll' | 'talk';
+    partnerId: string | null;
+    pollAnswers: Array<{ voterId: string; suspectId: string }>;
+  } | null;
   outcome: { winner: string | null; win_reason: string | null } | null;
   turns: Array<{
     quest: number;
@@ -93,6 +99,13 @@ export function recordText(rec: JudgeRecord): string {
     lines.push(`after Q${l.quest}: ${n(l.investigatorId)} looked at ${n(l.targetId)} → ${l.result}`);
   }
 
+  const consult = rec.assassinConsult ?? null;
+  if (consult?.mode === 'poll') {
+    const answers = consult.pollAnswers.map((a) => `${n(a.voterId)} suggested ${n(a.suspectId)}`);
+    lines.push('', `ASSASSIN'S POLL OF THE EVIL TEAM (before the pick): ${answers.join('; ') || 'nobody answered'}`);
+  } else if (consult?.mode === 'talk') {
+    lines.push('', `ASSASSIN'S TALK (before the pick) WITH ONE EVIL TEAMMATE: ${consult.partnerId ? n(consult.partnerId) : 'nobody picked in time'}`);
+  }
   lines.push('', `ASSASSIN'S PICK: ${n(rec.assassinPickId)}`);
   lines.push(`OUTCOME: ${rec.outcome?.winner ?? 'unknown'} won (${rec.outcome?.win_reason ?? 'unknown'})`);
 

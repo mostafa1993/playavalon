@@ -19,7 +19,7 @@ import { useLiveKit } from '@/hooks/useLiveKit';
 import { useHeartbeat } from '@/hooks/useHeartbeat';
 import { useGameState } from '@/hooks/useGameState';
 import { useSpeakingTimer } from '@/hooks/useSpeakingTimer';
-import { useDiscussionTimer } from '@/hooks/useDiscussionTimer';
+import { useAssassinConsult } from '@/hooks/useAssassinConsult';
 import { useAuth } from '@/hooks/useAuth';
 
 export default function GamePage() {
@@ -29,7 +29,7 @@ export default function GamePage() {
   const { user, loading: authLoading } = useAuth();
   const [initialLeaderIndex, setInitialLeaderIndex] = useState<number | null>(null);
   const { isConnected, viewMode, room, isLayoutSwapped } = useLiveKit();
-  const { roomCode, gameState, isManager, playerRole } = useGameState(gameId);
+  const { roomCode, gameState, isManager } = useGameState(gameId);
 
   // Redirect to login if not authenticated
   useEffect(() => {
@@ -125,30 +125,38 @@ export default function GamePage() {
     });
   }, [inIntroPhase, isManager, introOrderDone, gameId]);
 
-  // Assassin identity → LiveKit identity, via display_name.
-  const assassinIdentity = useMemo(() => {
-    const ap = gameState?.assassin_phase;
-    if (!ap || !room) return null;
-    const participants = [room.localParticipant, ...Array.from(room.remoteParticipants.values())];
-    const lk = participants.find((p) => p.name === ap.assassin_display_name);
-    return lk?.identity ?? `db-${ap.assassin_id}`;
-  }, [gameState?.assassin_phase, room]);
-
+  // The assassin phase: the Assassin, and the teammate picked for a talk, as
+  // identities in the voice room (a participant's name is the display name).
   const isAssassinPhase = gameState?.game?.phase === 'assassin';
-  const discussionTimer = useDiscussionTimer({
-    gameId,
+  const assassinPhase = isAssassinPhase ? gameState?.assassin_phase ?? null : null;
+  const assassinId = assassinPhase?.assassin_id ?? null;
+  const assassinName = assassinPhase?.assassin_display_name ?? null;
+  const partnerId = assassinPhase?.consult?.talk?.partner_id ?? null;
+  const partnerName = assassinPhase?.consult?.talk?.partner_display_name ?? null;
+  const [assassinIdentity, partnerIdentity] = useMemo(() => {
+    if (!room) return [null, null];
+    const participants = [room.localParticipant, ...Array.from(room.remoteParticipants.values())];
+    const identityOf = (id: string | null, name: string | null) =>
+      id === null ? null : participants.find((p) => p.name === name)?.identity ?? `db-${id}`;
+    return [identityOf(assassinId, assassinName), identityOf(partnerId, partnerName)];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [assassinId, assassinName, partnerId, partnerName, room, participantCount]);
+
+  // The Assassin's consultation with the evil team (a poll, or a talk with one
+  // teammate): its countdown, and every microphone but the speakers' closed.
+  const consultTimer = useAssassinConsult({
+    assassinPhase,
     isManager,
-    enabled: isAssassinPhase,
-    playerRole,
     assassinIdentity,
+    partnerIdentity,
   });
 
   // Unified "active timer" — one of the two, depending on phase. Both hooks
   // expose the same shape so downstream (VideoRoom, VideoTile ring) doesn't
   // need to care which kind of turn we're in.
-  const activeTimer = isAssassinPhase ? discussionTimer : speakingTimer;
+  const activeTimer = isAssassinPhase ? consultTimer : speakingTimer;
 
-  // Manager shortcut: "T" toggles whichever timer is active for the current phase.
+  // Manager shortcut: "T" toggles the speaking timer (the assassin phase has nothing to start).
   // timeRemaining is stored in a ref so the effect doesn't re-subscribe every tick.
   const timeRemainingRef = useRef<number | null>(activeTimer.timeRemaining);
   timeRemainingRef.current = activeTimer.timeRemaining;
@@ -188,7 +196,7 @@ export default function GamePage() {
               onStart={activeTimer.startTimer}
               onReset={activeTimer.skipToNext}
               isRunning={activeTimer.timeRemaining !== null && activeTimer.timeRemaining > 0}
-              isManager={isManager}
+              isManager={isManager && !isAssassinPhase}
             />
             <LayoutSwapButton />
             <EmojiReactions />

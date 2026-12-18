@@ -4,13 +4,15 @@
  *
  * It holds the roster and seats; each proposal with its leader, team, each
  * player's vote and its times; each mission's team and card counts; who used
- * Lady of the Lake on whom; the assassin's pick; the outcome; and every turn
- * and assassin-phase transcript, flagged when its confidence was low, each
- * turn joined to the proposal it was about.
+ * Lady of the Lake on whom; how the assassin consulted the evil team (a poll,
+ * or a talk with one teammate) and the assassin's pick; the outcome; and every
+ * turn and assassin-phase transcript, flagged when its confidence was low,
+ * each turn joined to the proposal it was about.
  *
- * Per mode: a god record adds the roles and the Lady results. A blind record
- * holds public play only, and its build never asks the source for roles or
- * Lady results. No record holds who played a fail card.
+ * Per mode: a god record adds the roles, the Lady results and the answers to
+ * the assassin's poll. A blind record holds public play only, and its build
+ * never asks the source for roles, Lady results or poll answers. No record
+ * holds who played a fail card.
  *
  * `cutRecord` gives the record so far, after any quest's round of talk.
  */
@@ -79,6 +81,9 @@ export async function buildGameRecord(
         completedAt: r.completed_at,
       })),
     assassinPickId: game.assassin_guess_id,
+    assassinConsult: game.assassin_consult_mode
+      ? { mode: game.assassin_consult_mode, partnerId: game.assassin_consult_partner_id ?? null }
+      : null,
     outcome: { winner: game.winner, win_reason: game.win_reason, ended_at: game.ended_at },
     turns: turnFiles.map((f) => toRecordTurn(f, proposals)),
     discussion: discussion && {
@@ -95,13 +100,21 @@ export async function buildGameRecord(
   };
 
   if (mode === 'god') {
-    const [roleRows, ladyRows] = await Promise.all([
+    const [roleRows, ladyRows, pollRows] = await Promise.all([
       source.roles(game.room_id),
       source.ladyResults(),
+      game.assassin_consult_mode === 'poll' ? source.pollAnswers() : [],
     ]);
     return {
       mode: 'god',
       ...common,
+      assassinConsult: common.assassinConsult && {
+        ...common.assassinConsult,
+        // By seat, as the roster is.
+        pollAnswers: [...pollRows]
+          .sort((a, b) => game.seating_order.indexOf(a.voter_id) - game.seating_order.indexOf(b.voter_id))
+          .map((a) => ({ voterId: a.voter_id, suspectId: a.suspect_id })),
+      },
       players: withRoles(players, roleRows),
       lady: [...ladyRows]
         .sort((a, b) => a.quest_number - b.quest_number)
@@ -155,6 +168,7 @@ export function cutRecord<R extends GameRecord>(record: R, quest: number, round:
     missions: record.missions.filter((m) => settled(m.quest)),
     lady: record.lady.filter((l) => settled(l.quest)),
     assassinPickId: null,
+    assassinConsult: null,
     outcome: null,
     turns,
     discussion: null,

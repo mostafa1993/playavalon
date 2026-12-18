@@ -162,6 +162,8 @@ guide. In short:
   on a quest, where each member secretly plays Success or Fail.
 - Good wins with three successful quests, unless Merlin is in the game: then
   the Assassin gets one guess at who Merlin is, and wins it for Evil if right.
+  The decision is the Assassin's alone; before it, the Assassin may ask the
+  evil team once: a 30-second poll, or 50 seconds to talk with one teammate.
 - Evil wins with three failed quests, or when five teams in a row are rejected.
 
 | Players | Good | Evil |

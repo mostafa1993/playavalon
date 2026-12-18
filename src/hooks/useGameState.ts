@@ -17,6 +17,14 @@ import type {
 
 const POLL_INTERVAL = 3000; // 3 seconds
 
+/**
+ * Every mounted useGameState of a game. The game page and the board each hold
+ * one; `refetch` reads the game again in all of them, so a move made on the
+ * board reaches the page (its timers, its microphone lock) without waiting
+ * for the next poll.
+ */
+const mounted = new Map<string, Set<() => Promise<void>>>();
+
 interface UseGameStateResult {
   gameState: GameState | null;
   currentUserId: string | null;
@@ -155,6 +163,22 @@ export function useGameState(gameId: string | null): UseGameStateResult {
     return () => clearInterval(interval);
   }, [fetchGameState]);
 
+  useEffect(() => {
+    if (!gameId) return;
+    const all = mounted.get(gameId) ?? new Set();
+    mounted.set(gameId, all);
+    all.add(fetchGameState);
+    return () => {
+      all.delete(fetchGameState);
+      if (all.size === 0) mounted.delete(gameId);
+    };
+  }, [gameId, fetchGameState]);
+
+  const refetchEverywhere = useCallback(async () => {
+    const all = gameId ? mounted.get(gameId) : null;
+    await Promise.all(Array.from(all && all.size > 0 ? all : [fetchGameState], (fetchIt) => fetchIt()));
+  }, [gameId, fetchGameState]);
+
   return {
     gameState,
     currentUserId,
@@ -165,6 +189,6 @@ export function useGameState(gameId: string | null): UseGameStateResult {
     sawGameEnd,
     loading,
     error,
-    refetch: fetchGameState,
+    refetch: refetchEverywhere,
   };
 }

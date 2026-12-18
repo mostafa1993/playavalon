@@ -84,7 +84,7 @@ test('an empty game says so', () => {
   assert.equal(renderGameSoFar({ history: null, talk: [], players, meId: 's' }), '(nothing has happened yet)');
 });
 
-test('the assassin discussion comes last, with the bot marked', () => {
+test("the Assassin's talk with a teammate comes last, with the bot marked", () => {
   const out = renderGameSoFar({
     history,
     talk,
@@ -96,7 +96,7 @@ test('the assassin discussion comes last, with the bot marked', () => {
     meId: 's',
   });
   assert.ok(
-    out.endsWith('Assassin-phase discussion (the evil players, talking freely):\n  Reza: به نظرم مینا مرلینه\n  Sara (you): موافقم'),
+    out.endsWith("The Assassin's talk with one evil teammate, before naming Merlin:\n  Reza: به نظرم مینا مرلینه\n  Sara (you): موافقم"),
     out
   );
 });

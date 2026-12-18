@@ -213,6 +213,33 @@ export class Observer {
           ? {
               assassin_id: d.assassin_phase.assassin_id,
               can_guess: d.assassin_phase.can_guess,
+              can_consult: d.assassin_phase.can_consult ?? false,
+              speaks_as: d.assassin_phase.speaks_as ?? null,
+              consult: d.assassin_phase.consult
+                ? {
+                    mode: d.assassin_phase.consult.mode,
+                    remaining_ms: d.assassin_phase.consult.remaining_ms,
+                    closed: d.assassin_phase.consult.closed,
+                    poll: d.assassin_phase.consult.poll
+                      ? {
+                          voters_total: d.assassin_phase.consult.poll.voters_total,
+                          votes_in: d.assassin_phase.consult.poll.votes_in,
+                          can_vote: d.assassin_phase.consult.poll.can_vote,
+                          candidate_ids: d.assassin_phase.consult.poll.candidate_ids,
+                          results:
+                            d.assassin_phase.consult.poll.results?.map((r) => ({ voter_id: r.voter_id, suspect_id: r.suspect_id })) ??
+                            null,
+                        }
+                      : null,
+                    talk: d.assassin_phase.consult.talk
+                      ? {
+                          partner_id: d.assassin_phase.consult.talk.partner_id,
+                          can_pick: d.assassin_phase.consult.talk.can_pick,
+                          teammates: d.assassin_phase.consult.talk.teammates,
+                        }
+                      : null,
+                  }
+                : null,
             }
           : null,
         is_assassin: d.is_assassin,

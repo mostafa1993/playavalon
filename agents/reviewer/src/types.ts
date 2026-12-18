@@ -219,6 +219,22 @@ export interface RecordTurn {
   proposalNumber: number | null;
 }
 
+/**
+ * How the Assassin consulted the evil team before the pick (the app's
+ * src/lib/domain/assassin-consult.ts): a poll of the other evil players, or a
+ * talk with one of them. What the whole table saw of it.
+ */
+export interface RecordConsult {
+  mode: 'poll' | 'talk';
+  /** The teammate picked for the talk; null for a poll, and when nobody was picked in time. */
+  partnerId: string | null;
+}
+
+/** God mode only: the poll's answers, which only the Assassin saw. */
+export interface GodRecordConsult extends RecordConsult {
+  pollAnswers: Array<{ voterId: string; suspectId: string }>;
+}
+
 /** One speaker's clip from the assassin-phase discussion. */
 export interface RecordDiscussionSpeaker {
   speakerId: string;
@@ -249,22 +265,27 @@ interface GameRecordCommon {
   outcome: GameOutcome | null;
   /** Ordered by quest, round, turn. */
   turns: RecordTurn[];
-  /** The assassin-phase discussion; null when there was none, and on a cut. */
+  /** The assassin-phase discussion (the Assassin's talk with one teammate);
+   *  null when there was none, and on a cut. */
   discussion: RecordDiscussion | null;
 }
 
-/** God mode: public play plus the roles and Lady results. */
+/** God mode: public play plus the roles, the Lady results and the Assassin's poll's answers. */
 export interface GodGameRecord extends GameRecordCommon {
   mode: 'god';
   players: GodRecordPlayer[];
   lady: GodRecordLadyUse[];
+  /** Null when the Assassin did not consult, and on a cut. Absent in records from before 2026-12-18. */
+  assassinConsult?: GodRecordConsult | null;
 }
 
-/** Blind mode: public play only — no role, no Lady result. */
+/** Blind mode: public play only — no role, no Lady result, no poll answer. */
 export interface BlindGameRecord extends GameRecordCommon {
   mode: 'blind';
   players: RecordPlayer[];
   lady: RecordLadyUse[];
+  /** Null when the Assassin did not consult, and on a cut. Absent in records from before 2026-12-18. */
+  assassinConsult?: RecordConsult | null;
 }
 
 /** Written to record.json: every fact of the game, built in code. */

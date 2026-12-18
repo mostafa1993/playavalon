@@ -137,6 +137,21 @@ export class ApiClient {
     return this.post(`/api/games/${gameId}/assassin-guess`, { guessed_player_id: guessedPlayerId });
   }
 
+  /** The Assassin chooses how to consult the evil team: once. */
+  async assassinConsult(gameId: string, mode: 'poll' | 'talk'): Promise<unknown> {
+    return this.post(`/api/games/${gameId}/assassin-consult`, { mode });
+  }
+
+  /** The Assassin, having chosen a talk, picks the teammate to talk with. */
+  async assassinPickPartner(gameId: string, playerId: string): Promise<unknown> {
+    return this.post(`/api/games/${gameId}/assassin-consult/partner`, { player_id: playerId });
+  }
+
+  /** An evil teammate answers the Assassin's poll. */
+  async assassinPollVote(gameId: string, suspectId: string): Promise<unknown> {
+    return this.post(`/api/games/${gameId}/assassin-consult/vote`, { suspect_id: suspectId });
+  }
+
   async getMerlinQuiz(gameId: string): Promise<MerlinQuizStateResponse> {
     return this.get(`/api/games/${gameId}/merlin-quiz`);
   }
@@ -344,6 +359,29 @@ export interface GameStateResponse {
       assassin_id: string;
       assassin_display_name: string;
       can_guess: boolean;
+      can_consult?: boolean;
+      speaks_as?: 'assassin' | 'partner' | 'helper' | null;
+      /** The Assassin's consultation with the evil team, as this caller may see it. */
+      consult?: null | {
+        mode: 'poll' | 'talk';
+        duration_ms: number;
+        remaining_ms: number;
+        closed: boolean;
+        poll: null | {
+          voters_total: number;
+          votes_in: number;
+          can_vote: boolean;
+          my_vote_id: string | null;
+          candidate_ids: string[];
+          results: null | Array<{ voter_id: string; voter_display_name: string; suspect_id: string; suspect_display_name: string }>;
+        };
+        talk: null | {
+          partner_id: string | null;
+          partner_display_name: string | null;
+          can_pick: boolean;
+          teammates: null | Array<{ id: string; display_name: string }>;
+        };
+      };
     };
     /** True iff THIS caller is the assassin (regardless of phase). */
     is_assassin: boolean;

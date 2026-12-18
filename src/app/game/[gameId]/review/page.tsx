@@ -657,6 +657,47 @@ function AssassinPhaseSection({
             </span>
           )}
         </div>
+        {/* How the Assassin consulted the evil team before the pick: a poll, or a talk with one teammate. */}
+        {phase.consult && (
+          <div className="text-avalon-text-secondary text-sm space-y-1">
+            {phase.consult.mode === 'talk' ? (
+              <p>
+                {phase.consult.partner
+                  ? t(
+                      `پیش از انتخاب، آدمکش با یکی از هم‌تیمی‌هایش صحبت کرد: ${phase.consult.partner}`,
+                      `Before the pick, the Assassin talked with one evil teammate: ${phase.consult.partner}`
+                    )
+                  : t(
+                      'آدمکش خواست با یکی از هم‌تیمی‌هایش صحبت کند، ولی در زمانش کسی را انتخاب نکرد.',
+                      'The Assassin chose to talk with an evil teammate, but picked nobody in time.'
+                    )}
+              </p>
+            ) : (
+              <>
+                <p>
+                  {t(
+                    'پیش از انتخاب، آدمکش از هم‌تیمی‌هایش پرسید: مرلین کیست؟',
+                    'Before the pick, the Assassin polled the evil team: who is Merlin?'
+                  )}
+                </p>
+                {phase.consult.answers &&
+                  (phase.consult.answers.length === 0 ? (
+                    <p className="text-avalon-silver/80 text-xs">
+                      {t('کسی در زمانش جواب نداد.', 'Nobody answered in time.')}
+                    </p>
+                  ) : (
+                    <ul className="space-y-0.5">
+                      {phase.consult.answers.map((a, i) => (
+                        <li key={i} className="text-avalon-text">
+                          {t(`پیشنهادِ ${a.voter}: ${a.suspect}`, `${a.voter} suggested ${a.suspect}`)}
+                        </li>
+                      ))}
+                    </ul>
+                  ))}
+              </>
+            )}
+          </div>
+        )}
         {phase.speakers.length > 0 && (
           <div className="space-y-2">
             {phase.speakers.map((s, i) => (

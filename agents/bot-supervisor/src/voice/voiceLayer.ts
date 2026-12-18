@@ -42,7 +42,7 @@ const MOUTH_SAMPLE_RATE = 48000; // WebRTC-native; matches synthesize()
 export const SLOT_SECONDS = 60;
 /** Stop this long before the slot's end. */
 const SLOT_MARGIN_SECONDS = 1.5;
-/** Free speech (the assassin discussion) is held to this, unless told otherwise. */
+/** Free speech (the Assassin's talk) is held to this, unless told otherwise. */
 const FREE_SPEECH_SECONDS = 25;
 /** The bot's "my turn is done" message to the host (src/lib/domain/speaking-turn.ts). */
 const SPEAKER_DONE_TOPIC = 'speaker-done';
@@ -74,7 +74,7 @@ export function sentences(text: string): string[] {
 }
 
 export interface SpeakOptions {
-  /** Outside the speaking timer (the assassin discussion, the lobby). */
+  /** Outside the speaking timer (the Assassin's talk, the lobby). */
   free?: boolean;
   /** Free speech's limit, from its start. */
   maxSeconds?: number;
@@ -126,8 +126,6 @@ function readVoiceEnv(): VoiceEnv | null {
 export class VoiceLayer {
   /** The speaking timer as heard on the data channel (vote timing reads it). */
   readonly clock = new TalkClock();
-  /** The assassin-phase discussion timer (the assassin's timing reads it). */
-  readonly discussionClock = new TalkClock();
   private onDiscussionStart: (() => void) | null = null;
   private onDiscussionEnd: (() => void) | null = null;
   private discussionRunning = false;
@@ -161,12 +159,12 @@ export class VoiceLayer {
     this.onPrepare = handler;
   }
 
-  /** Register the engine's handler for the assassin-phase discussion starting. */
+  /** Register the engine's handler for the Assassin's talk starting, as announced in the voice room. */
   setOnDiscussionStart(handler: () => void): void {
     this.onDiscussionStart = handler;
   }
 
-  /** Register the engine's handler for the assassin-phase discussion ending. */
+  /** Register the engine's handler for the Assassin's talk ending, as announced in the voice room. */
   setOnDiscussionEnd(handler: () => void): void {
     this.onDiscussionEnd = handler;
   }
@@ -270,7 +268,7 @@ export class VoiceLayer {
     this.onMyTurn({ quest, round, turnIndex: state.currentSpeakerIndex, speakers: state.speakingOrder.length });
   }
 
-  /** The discussion timer's messages: keep its clock, and say when it starts. */
+  /** The discussion timer's messages (the Assassin's talk with a teammate): say when it starts and ends. */
   private watchDiscussion(payload: Uint8Array): void {
     let running = false;
     try {
@@ -278,16 +276,15 @@ export class VoiceLayer {
     } catch {
       return;
     }
-    this.discussionClock.onState({ timerRunning: running, currentSpeakerIndex: 0, speakingOrder: [] });
     const started = running && !this.discussionRunning;
     const ended = !running && this.discussionRunning;
     this.discussionRunning = running;
     if (started) {
-      this.opts.logger.info('[mouth] the assassin discussion started');
+      this.opts.logger.info("[mouth] the Assassin's talk started");
       this.onDiscussionStart?.();
     }
     if (ended) {
-      this.opts.logger.info('[mouth] the assassin discussion ended');
+      this.opts.logger.info("[mouth] the Assassin's talk ended");
       this.onDiscussionEnd?.();
     }
   }

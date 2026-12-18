@@ -3,7 +3,7 @@ import { publicGame } from '@/lib/domain/public-game';
 import type { Game } from '@/types/game';
 
 describe('publicGame', () => {
-  it('keeps only the public fields: no hidden column, no next-room bookkeeping, nothing unknown', () => {
+  it('keeps only the public fields: no hidden column, no next-room bookkeeping, no consultation, nothing unknown', () => {
     const game = {
       id: 'g1',
       phase: 'team_building',
@@ -18,6 +18,10 @@ describe('publicGame', () => {
       next_room_id: 'r2',
       next_room_claimed_by: 'a',
       next_room_claimed_at: '2026-11-13T10:00:00Z',
+      assassin_consult_mode: 'talk',
+      assassin_consult_started_at: '2026-12-18T10:00:00Z',
+      assassin_consult_partner_id: 'b',
+      assassin_consult_partner_at: '2026-12-18T10:00:05Z',
       a_column_added_later: 'secret',
     } as unknown as Game;
     const out = publicGame(game) as Record<string, unknown>;
@@ -32,6 +36,10 @@ describe('publicGame', () => {
       'next_room_id',
       'next_room_claimed_by',
       'next_room_claimed_at',
+      'assassin_consult_mode',
+      'assassin_consult_started_at',
+      'assassin_consult_partner_id',
+      'assassin_consult_partner_at',
       'a_column_added_later',
     ]) {
       expect(out).not.toHaveProperty(hidden);

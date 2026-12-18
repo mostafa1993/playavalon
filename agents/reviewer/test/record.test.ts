@@ -477,6 +477,40 @@ test('blind: no player_roles or quest_actions query, no Lady result column', asy
   assert.ok(!JSON.stringify(record).includes('assassinIdentity'));
 });
 
+const POLLED_GAME: Row = { ...GAME, assassin_consult_mode: 'poll', assassin_consult_partner_id: null };
+const POLL_VOTES: Row[] = [{ game_id: GAME_ID, voter_id: 'p5', suspect_id: 'p1' }];
+
+test("the assassin's poll: the god record holds the answers, the blind record only that there was a poll", async () => {
+  const polled = { games: [POLLED_GAME], assassin_poll_votes: POLL_VOTES };
+  const god = await build('god', polled);
+  assert.deepEqual(god.record.assassinConsult, {
+    mode: 'poll',
+    partnerId: null,
+    pollAnswers: [{ voterId: 'p5', suspectId: 'p1' }],
+  });
+
+  const blind = await build('blind', polled);
+  assert.deepEqual(blind.record.assassinConsult, { mode: 'poll', partnerId: null });
+  assert.ok(
+    !blind.queries.some((q) => q.table === 'assassin_poll_votes'),
+    'BLIND MUST NEVER QUERY the answers to the poll'
+  );
+  assert.ok(!JSON.stringify(blind.record).includes('pollAnswers'));
+});
+
+test("the assassin's talk with one teammate is in both records; no consultation is null", async () => {
+  const talked = { games: [{ ...GAME, assassin_consult_mode: 'talk', assassin_consult_partner_id: 'p5' }] };
+  for (const mode of ['god', 'blind'] as const) {
+    const { record, queries } = await build(mode, talked);
+    assert.equal(record.assassinConsult?.mode, 'talk');
+    assert.equal(record.assassinConsult?.partnerId, 'p5');
+    assert.ok(!queries.some((q) => q.table === 'assassin_poll_votes'), 'a talk has no poll to read');
+    assert.equal(cutRecord(record, 1, 0).assassinConsult, null, 'a cut ends before the assassin phase');
+  }
+  assert.equal((await build('god')).record.assassinConsult, null);
+  assert.equal((await build('blind')).record.assassinConsult, null);
+});
+
 test('god mode reads the roles, never quest_actions', async () => {
   const { queries } = await build('god');
   const tablesRead = queries.map((q) => q.table);
@@ -502,9 +536,11 @@ test('export source, blind: no role and no Lady result reach the record', async 
 
   const source = exportRecordSource(await readExportedGame(exportFile, GAME_ID));
   assert.deepEqual(Object.keys(await source.game()).sort(), [
-    'assassin_guess_id', 'current_leader_id', 'ended_at', 'id', 'quest_results',
-    'room_id', 'seating_order', 'win_reason', 'winner',
+    'assassin_consult_mode', 'assassin_consult_partner_id', 'assassin_guess_id', 'current_leader_id',
+    'ended_at', 'id', 'quest_results', 'room_id', 'seating_order', 'win_reason', 'winner',
   ]);
+  // An export from before the consultation existed has neither column: no consultation.
+  assert.equal((await source.game()).assassin_consult_mode, null);
   assert.deepEqual(await source.ladyUses(), [
     { quest_number: 2, investigator_id: 'p5', target_id: 'p1' },
   ]);

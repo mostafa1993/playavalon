@@ -188,6 +188,34 @@ test('the blind record reads with no role and no Lady result', () => {
   assert.match(text, /Vote on proposal 1\.2: approve ٔBo, Cy, Di; reject Ana, Ed → approved/);
 });
 
+test("the assassin's consultation is told before the pick: a poll's answers in god mode only, a talk's teammate in both", () => {
+  const polled = recordText({
+    ...GOD,
+    assassinConsult: { mode: 'poll', partnerId: null, pollAnswers: [{ voterId: 'd', suspectId: 'a' }] },
+  });
+  assert.match(
+    polled,
+    /ASSASSIN PHASE\nBefore the pick the assassin polled the other evil players: who is Merlin\?\n {2}Di suggested Ana\n/
+  );
+  const silent = recordText({ ...GOD, assassinConsult: { mode: 'poll', partnerId: null, pollAnswers: [] } });
+  assert.match(silent, /who is Merlin\?\n {2}\(nobody answered in time\)\n/);
+
+  const blindPoll = recordText({ ...BLIND, assassinConsult: { mode: 'poll', partnerId: null } });
+  assert.match(blindPoll, /Before the pick the assassin polled the other evil players/);
+  assert.ok(!blindPoll.includes('suggested'), 'the answers were the assassin\'s alone to see');
+
+  for (const record of [GOD, BLIND]) {
+    const talked = recordText({ ...record, assassinConsult: { mode: 'talk', partnerId: 'd' } } as typeof record);
+    assert.match(talked, /Before the pick the assassin chose to talk with one evil teammate: Di\.\nThe discussion before the pick:/);
+  }
+  const nobody = recordText({ ...BLIND, assassinConsult: { mode: 'talk', partnerId: null } });
+  assert.match(nobody, /but picked nobody in time/);
+
+  // A consultation alone opens the section: no talk recorded, no pick yet.
+  const only = recordText({ ...BLIND, discussion: null, assassinPickId: null, assassinConsult: { mode: 'poll', partnerId: null } });
+  assert.match(only, /ASSASSIN PHASE\nBefore the pick the assassin polled/);
+});
+
 test('low-confidence talk is marked, in the turns and the assassin phase', () => {
   const record: GodGameRecord = {
     ...GOD,

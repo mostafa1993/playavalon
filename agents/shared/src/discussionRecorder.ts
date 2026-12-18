@@ -2,10 +2,11 @@
  * Discussion recorder — parallel audio buffering for the assassin phase.
  *
  * Unlike the regular per-turn flow (one speaker at a time via the
- * speaking-timer), during the 2-minute assassin deliberation multiple
- * evil players talk concurrently. This recorder captures every participant
- * in parallel from the moment the manager starts the discussion until
- * the timer ends or is reset.
+ * speaking-timer), in the assassin phase the Assassin and the one evil
+ * teammate picked to talk with speak freely, over each other. This recorder
+ * captures every participant in parallel from the 'discussion-timer' message
+ * that says the talk is running until the one that says it stopped (the
+ * app's src/hooks/useAssassinConsult.ts sends both).
  */
 
 export interface RecordedDiscussionSegment {

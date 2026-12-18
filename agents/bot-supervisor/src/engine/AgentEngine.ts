@@ -209,6 +209,8 @@ export class AgentEngine {
           if (!obs.game || obs.game.in_intro_phase) this.turns.writeIntro();
         }
         this.reads?.notice(identity, obs);
+        // The Assassin's talk with one teammate: in it while it runs, if this bot is one of the two.
+        this.discussionTalk?.sync(obs);
         const brainCtx = {
           identity,
           observation: obs,
@@ -217,7 +219,7 @@ export class AgentEngine {
           logger: this.logger,
           smart: this.smartView,
           talkClock: this.voice?.clock ?? null,
-          discussionClock: this.voice?.discussionClock ?? null,
+          hasVoice: this.discussionTalk !== null,
         };
         const action = await this.brain.decide(brainCtx);
         // A leader opens the round its proposal starts: write that opening, with
@@ -263,6 +265,9 @@ export class AgentEngine {
       case 'continue': return cfg.timing.continue_ms;
       case 'lady_investigate': return cfg.timing.lady_investigate_ms;
       case 'assassin_guess': return cfg.timing.assassin_guess_ms;
+      case 'assassin_consult': return cfg.timing.assassin_consult_ms;
+      case 'assassin_partner': return cfg.timing.assassin_partner_ms;
+      case 'assassin_poll_vote': return cfg.timing.assassin_poll_vote_ms;
       case 'merlin_quiz': return cfg.timing.merlin_quiz_vote_ms;
       case 'noop': return [0, 0];
     }
@@ -284,6 +289,10 @@ export class AgentEngine {
         (fresh.game?.phase !== 'lady_of_lake' || !fresh.game.lady_of_lake?.can_investigate)) return true;
     if (action.kind === 'assassin_guess' &&
         (fresh.game?.phase !== 'assassin' || !fresh.game.assassin_phase?.can_guess)) return true;
+    const assassinPhase = fresh.game?.phase === 'assassin' ? fresh.game.assassin_phase : null;
+    if (action.kind === 'assassin_consult' && !assassinPhase?.can_consult) return true;
+    if (action.kind === 'assassin_partner' && !assassinPhase?.consult?.talk?.can_pick) return true;
+    if (action.kind === 'assassin_poll_vote' && !assassinPhase?.consult?.poll?.can_vote) return true;
     if (action.kind === 'merlin_quiz' &&
         (fresh.merlin_quiz?.has_voted || fresh.merlin_quiz?.has_skipped || fresh.merlin_quiz?.complete || !fresh.merlin_quiz?.enabled)) return true;
     return false;
@@ -356,15 +365,25 @@ export class AgentEngine {
       });
       voice.setOnPrepare((info) => this.turns?.prepare(info));
       voice.setOnMyTurn((info) => void this.turns?.myTurn(info));
-      voice.setOnDiscussionStart(() => this.discussionTalk?.start());
-      voice.setOnDiscussionEnd(() => this.discussionTalk?.stop());
+      // The talk's start and end, as announced in the voice room: read the game at once.
+      voice.setOnDiscussionStart(() => void this.syncTalk());
+      voice.setOnDiscussionEnd(() => void this.syncTalk());
     });
+  }
+
+  /** Read the game now and take or leave the Assassin's talk by it, without waiting for the next tick. */
+  private async syncTalk(): Promise<void> {
+    try {
+      this.discussionTalk?.sync(await this.observer.fetch());
+    } catch (err) {
+      this.logger.debug(`[discussion] could not read the game (${(err as Error).message}); the next tick will`);
+    }
   }
 
   /**
    * The room's ears, through the supervisor: everything said, each person's
-   * words transcribed live, each smart bot's as it said them; in the assassin
-   * discussion, who is talking, and the floor. "ready" asks for all that was
+   * words transcribed live, each smart bot's as it said them; in the Assassin's
+   * talk with a teammate, who is talking, and the floor. "ready" asks for all that was
    * heard before this bot (re)started.
    */
   private listen(): void {

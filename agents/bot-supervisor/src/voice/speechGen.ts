@@ -24,7 +24,7 @@ export interface SpeechArgs {
   observation: Observation;
   smart: SmartView;
   turn: MyTurnInfo;
-  /** What this speech is, when it isn't a speaking slot (the assassin discussion). */
+  /** What this speech is, when it isn't a speaking slot. */
   situation?: string;
 }
 
@@ -72,13 +72,6 @@ export function renderNewSince(turns: readonly TalkTurn[], teamNow: string | nul
   if (teamChanged) lines.push(teamNow ? `The team proposed now: [${teamNow}].` : 'The team proposed before has been voted on; no team is proposed now.');
   return lines.length ? lines.join('\n') : 'Nothing said since.';
 }
-
-/** The assassin-phase discussion, for an evil bot. */
-export const DISCUSSION_SITUATION =
-  'Good has won three quests: this is the assassin discussion. The good players are muted; you and ' +
-  'your evil teammates talk freely for two minutes about who Merlin is, and the Assassin then names ' +
-  'one player. Say who you think Merlin is and why, from how they played (votes, teams, what they ' +
-  'said). If you are the Assassin, give your leading suspect and ask your teammates what they think.';
 
 /** What this speaking turn is, in a sentence or two for the prompt. */
 export function situation(

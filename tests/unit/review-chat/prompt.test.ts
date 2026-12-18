@@ -8,6 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildChatPrompt } from '@/lib/review-chat/prompt';
 import { recordText, type ChatRole } from '@/lib/review-chat/record-text';
+import type { ReviewGameRecord } from '@/types/review';
 import { summaryView, type ReviewView } from '@/lib/review/summary-view';
 import type { ReviewChatMessage } from '@/types/review';
 import { blindRecord, godRecord, godReportFa, roleRows } from './fixtures';
@@ -71,6 +72,7 @@ describe('recordText', () => {
     expect(text).toContain('Di: آنا مرلین است');
     expect(text).not.toMatch(/Bo:\s*$/m);
     expect(text).toContain('The Assassin, Bo, named Ana as Merlin.');
+    expect(text).not.toContain('Before the pick'); // a game from before the Assassin could consult
     expect(text).toContain('OUTCOME: evil won — the Assassin found Merlin.');
   });
 
@@ -79,6 +81,25 @@ describe('recordText', () => {
     expect(blind).toContain('- Seat 1: Ana — good, Merlin');
     expect(blind).toContain('- Seat 4: Di — evil, Morgana');
     expect(blind).toContain('Lady of the Lake: Ed looked at Bo\n');
+  });
+
+  it("tells how the Assassin consulted the evil team: a poll's answers in god mode only, a talk's teammate in both", () => {
+    const withConsult = (record: ReviewGameRecord, assassinConsult: unknown) =>
+      ({ ...record, assassinConsult }) as ReviewGameRecord;
+    const polled = { mode: 'poll', partnerId: null, pollAnswers: [{ voterId: 'd', suspectId: 'a' }] };
+    const god = recordText(withConsult(godRecord, polled), godRoles);
+    expect(god).toContain('Before the pick the Assassin polled the other evil players: who is Merlin?\n    Di suggested Ana');
+    // A blind record holds no answer; a stray one is never told.
+    const blind = recordText(withConsult(blindRecord, polled), blindRoles);
+    expect(blind).toContain('Before the pick the Assassin polled the other evil players');
+    expect(blind).not.toContain('suggested');
+    expect(recordText(withConsult(godRecord, { ...polled, pollAnswers: [] }), godRoles)).toContain('Nobody answered in time.');
+    expect(recordText(withConsult(blindRecord, { mode: 'talk', partnerId: 'd' }), blindRoles)).toContain(
+      'Before the pick the Assassin chose to talk with one evil teammate: Di.'
+    );
+    expect(recordText(withConsult(blindRecord, { mode: 'talk', partnerId: null }), blindRoles)).toContain(
+      'but picked nobody in time'
+    );
   });
 
   it('says so when a seat has no role row', () => {

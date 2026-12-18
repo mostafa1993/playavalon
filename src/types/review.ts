@@ -95,10 +95,27 @@ interface ReviewRecordCommon {
   discussion: ReviewRecordDiscussion | null;
 }
 
+/**
+ * How the Assassin consulted the evil team before the pick: a poll of the
+ * other evil players, or a talk with one of them. What the whole table saw.
+ */
+export interface ReviewRecordConsult {
+  mode: 'poll' | 'talk';
+  /** The teammate picked for the talk; null for a poll, and when nobody was picked in time. */
+  partnerId: string | null;
+}
+
+/** God mode: the poll's answers, which only the Assassin saw. */
+export interface GodReviewRecordConsult extends ReviewRecordConsult {
+  pollAnswers: Array<{ voterId: string; suspectId: string }>;
+}
+
 export interface GodReviewRecord extends ReviewRecordCommon {
   mode: 'god';
   players: GodReviewRecordPlayer[];
   lady: GodReviewRecordLadyUse[];
+  /** Null: no consultation. Absent in records from before 2026-12-18. */
+  assassinConsult?: GodReviewRecordConsult | null;
 }
 
 /** Blind mode: public play only — no role, no Lady result. */
@@ -106,6 +123,8 @@ export interface BlindReviewRecord extends ReviewRecordCommon {
   mode: 'blind';
   players: ReviewRecordPlayer[];
   lady: ReviewRecordLadyUse[];
+  /** Null: no consultation. Absent in records from before 2026-12-18. */
+  assassinConsult?: ReviewRecordConsult | null;
 }
 
 // ── The whole record, as record.json holds it (with the turns' talk) ────────

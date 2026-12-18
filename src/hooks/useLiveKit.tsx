@@ -87,6 +87,15 @@ interface LiveKitContextValue {
   setControlsLocked: (locked: boolean) => void;
   /** Broadcast a lock/unlock to everyone in the LiveKit room and apply locally */
   broadcastControlsLock: (locked: boolean) => void;
+  /**
+   * If true, the mic toggle is disabled and the mic is force-off; the camera
+   * is left alone. The assassin phase: only the Assassin, and whoever the
+   * Assassin talks with, may speak (useAssassinConsult). Its own lock, so the
+   * role-reveal lock and this one can't release each other.
+   */
+  micLocked: boolean;
+  /** Update the local mic lock */
+  setMicLocked: (locked: boolean) => void;
   /** Manager action: ask a participant to mute their mic (they can unmute themselves) */
   forceMuteParticipant: (identity: string) => void;
   /** True while a manager force-mute is in effect and the local user cannot unmute yet */
@@ -127,6 +136,8 @@ export function LiveKitProvider({ children }: { children: ReactNode }) {
   const unmuteLockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [controlsLocked, setControlsLockedState] = useState(false);
   const controlsLockedRef = useRef(false);
+  const [micLocked, setMicLockedState] = useState(false);
+  const micLockedRef = useRef(false);
 
   // Schedule clearing of a reaction after REACTION_DURATION_MS
   const scheduleReactionClear = useCallback((identity: string) => {
@@ -233,6 +244,19 @@ export function LiveKitProvider({ children }: { children: ReactNode }) {
       room.localParticipant.setCameraEnabled(false).catch(() => {});
       setIsMicEnabled(false);
       setIsCameraEnabled(false);
+    }
+  }, []);
+
+  const setMicLocked = useCallback((locked: boolean) => {
+    if (micLockedRef.current === locked) return;
+    micLockedRef.current = locked;
+    setMicLockedState(locked);
+
+    if (locked) {
+      const room = roomRef.current;
+      if (!room) return;
+      room.localParticipant.setMicrophoneEnabled(false).catch(() => {});
+      setIsMicEnabled(false);
     }
   }, []);
 
@@ -372,7 +396,7 @@ export function LiveKitProvider({ children }: { children: ReactNode }) {
         await room.localParticipant.setCameraEnabled(true);
         setIsCameraEnabled(true);
       }
-      if (options?.enableMic && !controlsLockedRef.current) {
+      if (options?.enableMic && !controlsLockedRef.current && !micLockedRef.current) {
         await room.localParticipant.setMicrophoneEnabled(true);
         setIsMicEnabled(true);
       }
@@ -426,7 +450,7 @@ export function LiveKitProvider({ children }: { children: ReactNode }) {
   const toggleMic = useCallback(async () => {
     const room = roomRef.current;
     if (!room) return;
-    if (controlsLockedRef.current) return;
+    if (controlsLockedRef.current || micLockedRef.current) return;
 
     try {
       const enabled = room.localParticipant.isMicrophoneEnabled;
@@ -549,6 +573,8 @@ export function LiveKitProvider({ children }: { children: ReactNode }) {
     error,
     controlsLocked,
     setControlsLocked,
+    micLocked,
+    setMicLocked,
     broadcastControlsLock,
     forceMuteParticipant,
     unmuteLocked,

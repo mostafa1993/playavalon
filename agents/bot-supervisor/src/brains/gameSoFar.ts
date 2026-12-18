@@ -17,7 +17,7 @@ import type { DiscussionLine, TalkTurn } from '../voice/talkMemory.js';
 export interface GameSoFarInput {
   history: GameHistory | null;
   talk: readonly TalkTurn[];
-  /** The assassin-phase discussion (evil players only), if any. */
+  /** The Assassin's talk with one evil teammate before the strike, if any. */
   discussion?: readonly DiscussionLine[];
   players: ReadonlyArray<{ id: string; display_name: string }>;
   /** The bot's own player id: its name is marked "(you)". */
@@ -85,7 +85,7 @@ export function renderGameSoFar(input: GameSoFarInput): string {
   const discussion = input.discussion ?? [];
   if (discussion.length > 0) {
     lines.push(
-      'Assassin-phase discussion (the evil players, talking freely):',
+      "The Assassin's talk with one evil teammate, before naming Merlin:",
       ...discussion.map((d) => `  ${speaker(d.speaker)}: ${d.text}`)
     );
   }

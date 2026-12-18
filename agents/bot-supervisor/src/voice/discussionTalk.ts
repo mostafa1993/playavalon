@@ -1,20 +1,28 @@
 /**
- * DiscussionTalk — an evil smart bot in the assassin discussion, as a
- * conversation (plan 2026-11-15-2100, row D, D4).
+ * DiscussionTalk — a smart bot in the Assassin's talk with one evil teammate,
+ * as a conversation (plans 2026-11-15-2100 row D, 2026-12-18-1530 row C).
+ *
+ * Before striking, the Assassin may talk with one evil teammate for what is
+ * left of 50 seconds, every other microphone closed (the app's
+ * src/lib/domain/assassin-consult.ts). A bot takes part when it is one of the
+ * two: the Assassin, or the teammate picked. `sync` reads that from the game
+ * state on every observation and starts or stops the bot's part; nobody else
+ * says a word.
+ *
+ * The talk is short, so an evil bot that may yet be picked drafts its read of
+ * Merlin as the assassin phase begins, and opens with it within a second or
+ * two of being picked. A bot Assassin opens with who it is leaning to, and
+ * asks.
  *
  * The room's ears send each phrase a person says as soon as it is said, and
- * "X is talking" while they talk; other bots' lines come as they say them.
- * After each line from someone else, the bot decides whether to answer
+ * "X is talking" while they talk; the other bot's lines come as it says them.
+ * After each line from the other, the bot decides whether to answer
  * (discussion-reply.yml, Hydrogen LOW, a few seconds) — when spoken to, when
  * it disagrees, or when it has a point about Merlin. A reply overtaken by
  * newer talk while it was being written is dropped and thought again. To
  * speak, the bot asks the supervisor for the floor (one bot at a time), waits
- * until nobody is talking, and says one or two sentences. It answers another
- * bot only when asked directly, and not after MAX_BOT_RUN bot lines in a row,
- * so bots don't talk among themselves while a person waits.
- *
- * Good players are muted in the discussion: only an evil bot takes part. It
- * opens with its read of who Merlin is.
+ * until nobody is talking, and says one or two sentences. Two bots talking
+ * stop after MAX_BOT_RUN bot lines in a row.
  */
 
 import type { LLMClient } from '@avalon/shared';
@@ -55,6 +63,51 @@ const SETTLE_MAX_MS = 8_000;
 const HEDGE_MS = 4_500;
 const OPENING_HEDGE_MS = 10_000;
 
+/** The bot's part in the talk. */
+export type TalkPart = 'assassin' | 'partner';
+
+/** The bot's part in a talk under way, from the game state; null: no talk runs, or it is neither of the two. */
+export function talkPart(obs: Observation): TalkPart | null {
+  const phase = obs.game?.phase === 'assassin' ? obs.game.assassin_phase : null;
+  const consult = phase?.consult;
+  if (!phase || !consult || consult.mode !== 'talk' || consult.closed || !consult.talk?.partner_id) return null;
+  return phase.speaks_as === 'assassin' || phase.speaks_as === 'partner' ? phase.speaks_as : null;
+}
+
+/**
+ * Whether an evil bot may yet be picked for the talk: the assassin phase, it
+ * is not the Assassin, and the Assassin has neither chosen a poll nor picked
+ * anyone, with time still to pick.
+ */
+export function mayBePicked(obs: Observation, role: Identity['role']): boolean {
+  const game = obs.game;
+  const phase = game?.phase === 'assassin' ? game.assassin_phase : null;
+  if (!game || !phase || game.is_assassin || role !== 'evil') return false;
+  const consult = phase.consult;
+  if (!consult) return true;
+  return consult.mode === 'talk' && !consult.closed && consult.talk?.partner_id == null;
+}
+
+/** What the prompt tells the bot of its part, and what it opens with. */
+export function yourPart(obs: Observation): { text: string; opening: string } {
+  const game = obs.game;
+  const nameOf = (id: string | null | undefined) => game?.players.find((p) => p.id === id)?.display_name ?? null;
+  if (game?.is_assassin) {
+    const partner = nameOf(game.assassin_phase?.consult?.talk?.partner_id) ?? 'your teammate';
+    return {
+      text:
+        `You are the Assassin, and you picked ${partner} to talk with: say who you are leaning to, ask what ` +
+        `${partner} thinks, and weigh the answer. The decision is yours.`,
+      opening: `The talk has just started: tell ${partner} in a few words who you are leaning to, and ask who they think Merlin is.`,
+    };
+  }
+  const assassin = nameOf(game?.assassin_phase?.assassin_id) ?? 'the Assassin';
+  return {
+    text: `The Assassin is ${assassin}, who picked you to talk with: help ${assassin} decide.`,
+    opening: `The talk has just started: tell ${assassin} who you think Merlin is, and why.`,
+  };
+}
+
 /** Whether the latest line calls for a decision: someone else's, and not a bot's past MAX_BOT_RUN in a row. */
 export function worthDeciding(lines: readonly DiscussionLine[], me: string): boolean {
   const last = lines.at(-1);
@@ -81,20 +134,65 @@ export class DiscussionTalk {
   private again = false;
   private readonly lastTalking = new Map<string, number>();
   private floorGranted: (() => void) | null = null;
+  /** The read of Merlin drafted ahead, in case the Assassin picks this bot; null once used. */
+  private draft: Promise<string | null> | null = null;
+  private drafted = false;
+  /** When the talk's time is up, on this clock; speech stops there. */
+  private endsAt = Number.POSITIVE_INFINITY;
 
   constructor(private readonly d: DiscussionTalkDeps) {}
 
-  /** The discussion started: an evil bot joins it with its read of who Merlin is. */
-  start(): void {
+  /**
+   * The game as just observed: take part while a talk runs in which this bot
+   * is the Assassin or the picked teammate; otherwise be out of it, and have a
+   * read drafted if it may yet be picked.
+   */
+  sync(obs: Observation): void {
     const me = this.d.identity();
-    if (!me || me.role !== 'evil' || this.active) return;
+    // No game in the observation: a read that failed, not news.
+    if (!me || !obs.game) return;
+    if (talkPart(obs)) {
+      this.endsAt = Date.now() + (obs.game.assassin_phase?.consult?.remaining_ms ?? 0);
+      this.start();
+      return;
+    }
+    if (this.active) {
+      this.d.logger.info('[discussion] the talk is over');
+      this.stop();
+    }
+    if (mayBePicked(obs, me.role)) this.prepare(me);
+  }
+
+  /** The talk started with this bot in it: it opens. */
+  start(): void {
+    if (this.active || !this.d.identity()) return;
     this.active = true;
+    this.d.logger.info('[discussion] in the talk');
     void this.decide(true);
   }
 
   stop(): void {
     this.active = false;
     this.floorGranted?.();
+  }
+
+  /** Draft the opening once, ahead of being picked. */
+  private prepare(me: Identity): void {
+    if (this.drafted) return;
+    this.drafted = true;
+    this.d.logger.info('[discussion] drafting my read of Merlin, in case the Assassin picks me');
+    this.draft = hedged(() => this.write(me, true), OPENING_HEDGE_MS).catch((err) => {
+      this.d.logger.warn(`[discussion] drafting failed: ${(err as Error).message}`);
+      return null;
+    });
+  }
+
+  /** The opening: the draft written ahead if there is one, else written now. */
+  private async opening(me: Identity): Promise<string> {
+    const draft = this.draft;
+    this.draft = null;
+    const ready = draft ? await draft : null;
+    return ready || hedged(() => this.write(me, true), OPENING_HEDGE_MS);
   }
 
   /** Someone else said a line (already in the talk memory). */
@@ -134,7 +232,7 @@ export class DiscussionTalk {
         const heardBefore = lines.length;
         const started = Date.now();
         try {
-          const reply = await hedged(() => this.write(me, opening), opening ? OPENING_HEDGE_MS : HEDGE_MS);
+          const reply = opening ? await this.opening(me) : await hedged(() => this.write(me, false), HEDGE_MS);
           this.d.logger.info(`[discussion] ${reply ? 'reply' : 'staying quiet'} decided in ${((Date.now() - started) / 1000).toFixed(1)} s${opening ? ' (opening)' : ''}`);
           opening = false;
           if (this.d.talk.discussion().length !== heardBefore) {
@@ -164,6 +262,7 @@ export class DiscussionTalk {
     const obs = await this.d.fetch();
     const lines = this.d.talk.discussion();
     const last = lines.at(-1);
+    const part = yourPart(obs);
     const out = await this.d.llm.runJson<{ reply?: string }>(
       'discussion-reply.yml',
       {
@@ -172,8 +271,9 @@ export class DiscussionTalk {
         game_so_far: await this.d.smart.gameSoFar(obs),
         private_read: this.d.smart.privateRead(),
         discussion: lines.length ? lines.map(render).join('\n') : '(nothing yet)',
-        last_line: opening || !last ? 'The discussion has just started: open it with who you think Merlin is, and why.' : render(last),
+        last_line: opening || !last ? part.opening : render(last),
         you: me.display_name,
+        your_part: part.text,
       },
       opening ? OPENING : undefined
     );
@@ -203,7 +303,12 @@ export class DiscussionTalk {
       // My line goes into the record as I start it: a person who answers while I
       // speak comes after it, and is the latest line when I think again.
       const line = this.d.talk.addDiscussion(me.display_name, reply, true);
-      const spoken = await this.d.voice.say(reply, Date.now(), { free: true, maxSeconds: REPLY_SECONDS });
+      const spoken = await this.d.voice.say(reply, Date.now(), {
+        free: true,
+        maxSeconds: REPLY_SECONDS,
+        // Not a sentence past the talk's time: every microphone but the Assassin's closes then.
+        keepGoing: () => this.active && Date.now() < this.endsAt,
+      });
       if (spoken) {
         if (line) line.text = spoken;
         this.d.logger.info(`[mouth] said in the discussion: ${spoken}`);
