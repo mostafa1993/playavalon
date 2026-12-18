@@ -10,6 +10,8 @@
  *   - the focus tile is the assassin's video tile (not a rotating speaker).
  *
  * Wire:
+ *   - the manager's browser opens it as the assassin phase begins, once per
+ *     game (src/lib/domain/assassin-discussion.ts); the timer button ends it,
  *   - manager broadcasts state on the 'discussion-timer' LiveKit topic,
  *   - every client listens + renders the countdown on the assassin's tile,
  *   - good players' mic + camera get locked for the duration via
@@ -20,6 +22,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RoomEvent, type RemoteParticipant } from 'livekit-client';
 import { useLiveKit } from './useLiveKit';
+import { shouldAutoStartDiscussion } from '@/lib/domain/assassin-discussion';
 
 export const DISCUSSION_TIMER_TOPIC = 'discussion-timer';
 
@@ -36,6 +39,8 @@ export interface DiscussionTimerState {
 }
 
 interface UseDiscussionTimerOptions {
+  /** The game: its discussion opens by itself once. */
+  gameId: string;
   /** Only the manager can start / reset the discussion timer. */
   isManager: boolean;
   /** Whether we're in the assassin phase; when false the hook stays idle. */
@@ -70,13 +75,37 @@ const emptyState = (durationSec: number): DiscussionTimerState => ({
   assassinIdentity: null,
 });
 
+/**
+ * The games whose discussion ran in this tab, kept in sessionStorage so a
+ * refresh doesn't open it again (and in memory, where storage is refused).
+ */
+const startedGames = new Set<string>();
+const startedKey = (gameId: string) => `avalon:assassin-discussion-started:${gameId}`;
+
+function discussionStartedBefore(gameId: string): boolean {
+  if (startedGames.has(gameId)) return true;
+  try {
+    return window.sessionStorage.getItem(startedKey(gameId)) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function rememberDiscussionStarted(gameId: string): void {
+  startedGames.add(gameId);
+  try {
+    window.sessionStorage.setItem(startedKey(gameId), String(Date.now()));
+  } catch { /* the in-memory record does */ }
+}
+
 export function useDiscussionTimer({
+  gameId,
   isManager,
   enabled,
   playerRole,
   assassinIdentity,
 }: UseDiscussionTimerOptions): UseDiscussionTimerReturn {
-  const { room, setControlsLocked } = useLiveKit();
+  const { room, isConnected, setControlsLocked } = useLiveKit();
   const [state, setState] = useState<DiscussionTimerState>(() =>
     emptyState(DEFAULT_DISCUSSION_DURATION_SEC)
   );
@@ -183,6 +212,25 @@ export function useDiscussionTimer({
     setState(next);
     broadcast(next);
   }, [isManager, enabled, assassinIdentity, broadcast]);
+
+  // The discussion opens by itself as the assassin phase begins, so the evil
+  // team, AI players among them, confer before the strike. Once per game: a
+  // discussion the manager started, or ended early, is not opened again.
+  useEffect(() => {
+    if (!gameId) return;
+    if (enabled && state.running) rememberDiscussionStarted(gameId);
+    const open = shouldAutoStartDiscussion({
+      isManager,
+      inAssassinPhase: enabled,
+      connected: isConnected,
+      assassinKnown: assassinIdentity !== null,
+      running: state.running,
+      startedBefore: discussionStartedBefore(gameId),
+    });
+    if (!open) return;
+    rememberDiscussionStarted(gameId);
+    startTimer();
+  }, [gameId, isManager, enabled, isConnected, assassinIdentity, state.running, startTimer]);
 
   const skipToNext = useCallback(() => {
     if (!isManager) return;

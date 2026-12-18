@@ -136,6 +136,7 @@ export default function GamePage() {
 
   const isAssassinPhase = gameState?.game?.phase === 'assassin';
   const discussionTimer = useDiscussionTimer({
+    gameId,
     isManager,
     enabled: isAssassinPhase,
     playerRole,
